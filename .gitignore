@@ -29,3 +29,4 @@ local.properties
 /music/play/release/*
 /music/foss/release/*
 /blur/build/*
+/dist/

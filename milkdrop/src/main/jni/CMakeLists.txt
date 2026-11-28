@@ -4,6 +4,23 @@ project("felicity_milkdrop" LANGUAGES C CXX)
 include(FetchContent)
 
 # ---------------------------------------------------------------------------
+# Embedded projectM version
+# ---------------------------------------------------------------------------
+# projectM's src/api/version.h.in sources its numbers from CMAKE_PROJECT_VERSION_*,
+# which CMake only sets for the TOP-LEVEL project. This wrapper declares no version
+# of its own, so those macros were expanding to empty values and the generated
+# header produced `#define PROJECTM_VERSION_MAJOR` with nothing after it — which
+# makes ProjectMCWrapper.cpp fail with "expected expression".
+#
+# Seed them here (before MakeAvailable runs projectM's configure_file) using the
+# same version as the GIT_TAG below. Bump both together.
+set(PROJECTM_EMBEDDED_VERSION "4.1.6")
+set(CMAKE_PROJECT_VERSION       "${PROJECTM_EMBEDDED_VERSION}")
+set(CMAKE_PROJECT_VERSION_MAJOR 4)
+set(CMAKE_PROJECT_VERSION_MINOR 1)
+set(CMAKE_PROJECT_VERSION_PATCH 6)
+
+# ---------------------------------------------------------------------------
 # projectM configuration
 # ---------------------------------------------------------------------------
 set(ENABLE_GLES            ON  CACHE BOOL "Build with OpenGL ES instead of OpenGL" FORCE)
@@ -20,6 +37,15 @@ FetchContent_Declare(projectm
     GIT_SHALLOW        FALSE
     GIT_SUBMODULES_RECURSE TRUE
 )
+
+# Reuse an already-populated source tree. Without this, every reconfigure of this
+# file makes the ExternalProject download step re-run `git clone`, which fails on
+# machines that build offline (or when GitHub is unreachable) even though a perfectly
+# good checkout is already sitting in the build directory. A clean build directory
+# has no source yet, so the normal clone path still applies there.
+if(EXISTS "${CMAKE_BINARY_DIR}/_deps/projectm-src/CMakeLists.txt")
+    set(FETCHCONTENT_FULLY_DISCONNECTED ON CACHE BOOL "Reuse populated projectM" FORCE)
+endif()
 
 # ---------------------------------------------------------------------------
 # REPRODUCIBILITY BLOCK
@@ -53,7 +79,12 @@ add_library(felicity_milkdrop SHARED
 
 set_target_properties(felicity_milkdrop PROPERTIES
     CXX_STANDARD          17
-    CXX_STANDARD_REQUIRED ON)
+    CXX_STANDARD_REQUIRED ON
+    # ProjectMBridge calls System.loadLibrary("felicity_milkdrop"), so the debug
+    # variant must not be renamed to libfelicity_milkdropd.so. DEBUG_POSTFIX is
+    # captured when the target is created, hence setting it here on the target
+    # rather than via CMAKE_DEBUG_POSTFIX after add_library.
+    DEBUG_POSTFIX         "")
 
 target_include_directories(felicity_milkdrop PRIVATE
     ${projectm_SOURCE_DIR}/src/libprojectM
@@ -77,5 +108,3 @@ target_link_options(felicity_milkdrop
     PRIVATE
     "-Wl,--build-id=none"
 )
-
-set(CMAKE_DEBUG_POSTFIX "")
