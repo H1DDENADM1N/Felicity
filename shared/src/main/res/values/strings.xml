@@ -640,4 +640,7 @@
     <string name="status_bar_lyrics_line_count_summary">Maximum lines used to wrap a long lyric (1 = single scrolling line, 2-4 = wrapped). Useful for long audiobook subtitles.</string>
     <string name="status_bar_lyrics_brightness">Brightness</string>
     <string name="status_bar_lyrics_opacity">Opacity</string>
+
+    <string name="felicity_inure_bundle">Felicity &amp; Inure Bundle</string>
+    <string name="felicity_inure_bundle_summary">Get 20% discount on purchasing Felicity &amp; Inure together.</string>
 </resources>

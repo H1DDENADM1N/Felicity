@@ -4,6 +4,7 @@ import android.app.SearchManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -132,7 +133,7 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
                 }
             }
 
-            override fun onLoadArt(position: Int, payload: Any?, setBitmap: (android.graphics.Bitmap?) -> Unit) {
+            override fun onLoadArt(position: Int, payload: Any?, setBitmap: (Bitmap?) -> Unit) {
                 if (payload is Audio) {
                     loadArtIntoBitmap(payload, setBitmap)
                 }
@@ -225,14 +226,22 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
                             payload = audio
                     )
                 }
+
                 binding.miniPlayer.setItems(items)
                 val songPosition = MediaPlaybackManager.getCurrentSongPosition()
                 binding.miniPlayer.setCurrentItem(
                         if (songPosition < songs.size) songPosition else 0,
                         smoothScroll = false
                 )
-                // Reset the progress bar whenever the queue is replaced
-                binding.miniPlayer.setProgress(0f)
+
+                val duration = MediaPlaybackManager.getDuration()
+                val seekPosition = MediaPlaybackManager.getSeekPosition()
+
+                if (duration > 0L) {
+                    binding.miniPlayer.setProgress(seekPosition.toFloat() / duration.toFloat(), animate = false)
+                } else {
+                    binding.miniPlayer.setProgress(0f)
+                }
             }
         }
 

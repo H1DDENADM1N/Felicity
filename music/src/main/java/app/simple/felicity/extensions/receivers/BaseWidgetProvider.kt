@@ -1,4 +1,4 @@
-package app.simple.felicity.widget
+package app.simple.felicity.extensions.receivers
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -10,11 +10,16 @@ import android.graphics.Bitmap
 import android.widget.RemoteViews
 import app.simple.felicity.glide.util.AudioCoverUtils.getArtCoverForWidget
 import app.simple.felicity.manager.SharedPreferences
+import app.simple.felicity.models.WidgetViewScope
 import app.simple.felicity.preferences.AlbumArtPreferences
+import app.simple.felicity.preferences.WidgetStatePreferences
+import app.simple.felicity.receivers.WidgetActionReceiver
 import app.simple.felicity.repository.database.instances.AudioDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -112,8 +117,8 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
 
             ACTION_WIDGET_UPDATE -> {
                 // The playback service sent us fresh song info — save it and redraw.
-                WidgetStatePrefs.save(
-                        context,
+                SharedPreferences.init(context)
+                WidgetStatePreferences.save(
                         title = intent.getStringExtra(EXTRA_TITLE) ?: "",
                         artist = intent.getStringExtra(EXTRA_ARTIST) ?: "",
                         isPlaying = intent.getBooleanExtra(EXTRA_IS_PLAYING, false),
@@ -149,10 +154,10 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         // Boot the shared-preferences singleton in case the widget woke up before the app.
         SharedPreferences.init(context)
 
-        val title = WidgetStatePrefs.getTitle(context).ifEmpty { "Unknown" }
-        val artist = WidgetStatePrefs.getArtist(context).ifEmpty { "Unknown" }
-        val isPlaying = WidgetStatePrefs.isPlaying(context)
-        val songId = WidgetStatePrefs.getSongId(context)
+        val title = WidgetStatePreferences.getTitle().ifEmpty { "Unknown" }
+        val artist = WidgetStatePreferences.getArtist().ifEmpty { "Unknown" }
+        val isPlaying = WidgetStatePreferences.isPlaying()
+        val songId = WidgetStatePreferences.getSongId()
 
         val views = RemoteViews(context.packageName, getLayoutId())
 
@@ -172,13 +177,14 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
 
         // load bitmaps — this can take a moment, so we push a second update
         // once they arrive. Both are loaded concurrently to keep things snappy.
-        val bgBitmap = loadBackgroundArt(context, manager, widgetId, songId)
-        applyBackgroundArt(views, bgBitmap)
-        manager.updateAppWidget(widgetId, views)
+        coroutineScope {
+            val bgBitmapJob = async { loadBackgroundArt(context, manager, widgetId, songId) }
+            val artBitmapJob = async { loadAlbumArt(context, songId) }
 
-        val artBitmap = loadAlbumArt(context, songId)
-        applyAlbumArt(views, artBitmap)
-        manager.updateAppWidget(widgetId, views)
+            applyBackgroundArt(views, bgBitmapJob.await())
+            applyAlbumArt(views, artBitmapJob.await())
+            manager.updateAppWidget(widgetId, views)
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -277,13 +283,27 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
      * Each action gets a unique request code derived from its hash so the three
      * control buttons never accidentally overwrite each other's pending intents.
      */
-    protected fun buildPendingIntent(context: Context, action: String): PendingIntent =
-        PendingIntent.getBroadcast(
-                context,
-                action.hashCode(),
-                Intent(action, null, context, WidgetActionReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    protected fun buildPendingIntent(context: Context, action: String): PendingIntent {
+        if (action == WidgetActionReceiver.ACTION_OPEN_APP) {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            } ?: Intent()
+
+            return PendingIntent.getActivity(
+                    /* context = */ context,
+                    /* requestCode = */ action.hashCode(),
+                    /* intent = */ launchIntent,
+                    /* flags = */ PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
+        return PendingIntent.getBroadcast(
+                /* context = */ context,
+                /* requestCode = */ action.hashCode(),
+                /* intent = */ Intent(action, null, context, WidgetActionReceiver::class.java),
+                /* flags = */ PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
 
     companion object {
         /** Sent by FelicityPlayerService whenever the song or playback state changes. */
