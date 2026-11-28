@@ -535,4 +535,11 @@
     <string name="status_bar_lyrics_line_count_summary">Максимальна кількість рядків для довгого тексту пісні (1 = один рядок, що прокручується, 2–4 = перенесення). Корисно для довгих субтитрів аудіокниг.</string>
     <string name="status_bar_lyrics_brightness">Яскравість</string>
     <string name="status_bar_lyrics_opacity">Непрозорість</string>
+
+    <!-- Page playback progress -->
+    <string name="remember_playback_progress">Запам\'ятовувати прогрес відтворення</string>
+    <string name="remember_playback_progress_summary">Додає кнопку «Продовжити» між «Відтворити» та «Перемішати» на сторінках альбомів, виконавців, жанрів і подібних, продовжуючи останній трек з місця зупинки.</string>
+    <string name="continue_playback">Продовжити</string>
+    <string name="playback_progress_song_missing">Останній відтворений трек більше не в цьому списку.</string>
+    <string name="playback_progress_none">Прогрес ще не записано — відтворення почнеться з першого треку.</string>
 </resources>

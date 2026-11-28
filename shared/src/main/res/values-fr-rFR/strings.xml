@@ -553,4 +553,11 @@
     <string name="status_bar_lyrics_line_count_summary">Nombre maximal de lignes pour les paroles longues (1 = ligne défilante, 2–4 = retour à la ligne). Utile pour les longs sous-titres de livres audio.</string>
     <string name="status_bar_lyrics_brightness">Luminosité</string>
     <string name="status_bar_lyrics_opacity">Opacité</string>
+
+    <!-- Page playback progress -->
+    <string name="remember_playback_progress">Mémoriser la progression de lecture</string>
+    <string name="remember_playback_progress_summary">Ajoute un bouton « Reprendre » entre Lire et Aléatoire sur les pages album, artiste, genre et similaires, et reprend la dernière chanson là où vous l\'avez laissée.</string>
+    <string name="continue_playback">Reprendre</string>
+    <string name="playback_progress_song_missing">La dernière chanson lue ne figure plus dans cette liste.</string>
+    <string name="playback_progress_none">Aucune progression enregistrée — la lecture démarre à la première chanson.</string>
 </resources>

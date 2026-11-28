@@ -61,6 +61,7 @@ import app.simple.felicity.manager.SharedPreferences.initRegisterSharedPreferenc
 import app.simple.felicity.manager.SharedPreferences.unregisterSharedPreferenceChangeListener
 import app.simple.felicity.preferences.AppearancePreferences
 import app.simple.felicity.preferences.AudioPreferences
+import app.simple.felicity.preferences.BehaviourPreferences
 import app.simple.felicity.preferences.EqualizerPreferences
 import app.simple.felicity.preferences.PlayerPreferences
 import app.simple.felicity.preferences.ShufflePreferences
@@ -70,6 +71,7 @@ import app.simple.felicity.repository.constants.MediaConstants
 import app.simple.felicity.repository.database.instances.AudioDatabase
 import app.simple.felicity.repository.models.Audio
 import app.simple.felicity.repository.repositories.AudioRepository
+import app.simple.felicity.repository.repositories.PageProgressRepository
 import app.simple.felicity.repository.repositories.SongStatRepository
 import app.simple.felicity.repository.utils.AudioUtils.getProperAlbum
 import app.simple.felicity.repository.utils.AudioUtils.getProperArtists
@@ -105,6 +107,9 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
 
     @Inject
     lateinit var songStatRepository: SongStatRepository
+
+    @Inject
+    lateinit var pageProgressRepository: PageProgressRepository
 
     private var mediaSession: MediaLibrarySession? = null
 
@@ -254,6 +259,12 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
         super.onCreate()
         initRegisterSharedPreferenceChangeListener(applicationContext)
         playbackErrorNotifier = PlaybackErrorNotifier(applicationContext)
+
+        // Prune page playback progress once per process: rows whose song has been deleted
+        // and rows beyond the retention cap would otherwise accumulate forever.
+        serviceScope.launch(Dispatchers.IO) {
+            pageProgressRepository.cleanup()
+        }
 
         // Register the USB DAC driver so it starts listening for permission results.
         // This must happen before any USB device could be plugged in during the service lifetime.
@@ -668,12 +679,19 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
 
         val mediaItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val currentIndex = player.currentMediaItemIndex
+        val resumePosition = player.currentPosition.coerceAtLeast(0L)
 
-        // Grab the play/pause state BEFORE we tear down the player so we can put
-        // things back exactly the way the user left them after the engine is rebuilt.
-        // Without this, a paused player would spring back to life after the fallback
-        // swap — not what anyone wants at 2 AM with the volume cranked up.
-        val wasPlayWhenReady = player.playWhenReady
+        /*
+         * Never read the play/pause state from the failing player alone.
+         *
+         * A decoding error is reported after CrossfadePlayerManager has aborted its fade,
+         * and aborting pauses/stops the slots involved — so by the time this runs,
+         * playWhenReady is already false even though the user never pressed pause. Trusting
+         * it here rebuilds the engine into a paused state, which is exactly the "the song
+         * stopped and the new one never starts" report. The manager's own last reported
+         * state survives the abort and reflects what the user actually asked for.
+         */
+        val wasPlayWhenReady = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
 
         // Temporarily force the FFmpeg extension without touching user preferences.
         renderersFactory?.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
@@ -682,17 +700,31 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
 
         buildPlayerWithExtensionMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 
-        if (mediaItems.isNotEmpty()) {
-            // Always retry from the very beginning of the track (position 0) since we
-            // can't guarantee the partial buffer from the failed decoder is usable.
-            // However, we do respect the user's pause state — paused stays paused.
-            player.setMediaItems(mediaItems, currentIndex, 0L)
-            player.playWhenReady = wasPlayWhenReady
-            player.prepare()
+        // Re-attach the session before touching the new player: between release() and this
+        // line the session still references the player that was just torn down, and any
+        // command arriving in that window (notification, widget, MediaController) is lost.
+        val rebuiltPlayer = playerManager.getSessionPlayer() ?: run {
+            Log.w(TAG, "FFmpeg fallback: rebuilt player unavailable, aborting.")
+            return
+        }
+        mediaSession?.player = rebuiltPlayer
+
+        if (mediaItems.isEmpty()) {
+            Log.w(TAG, "FFmpeg fallback: no media items to restore.")
+            return
         }
 
-        mediaSession?.player = playerManager.getSessionPlayer()!!
-        Log.i(TAG, "FFmpeg fallback: re-trying '${failedItem.mediaId}' from the start with FFmpeg.")
+        // Keep the position the user was at. The buffer belongs to the discarded player,
+        // but the file itself is decoded from scratch by FFmpeg, so seeking is safe and
+        // avoids the jarring jump back to 0:00 that made the fallback look like a restart.
+        player.setMediaItems(mediaItems, currentIndex, resumePosition)
+        player.playWhenReady = wasPlayWhenReady
+        player.prepare()
+
+        Log.i(
+                TAG, "FFmpeg fallback: re-trying '${failedItem.mediaId}' at ${resumePosition}ms " +
+                        "with FFmpeg (playWhenReady=$wasPlayWhenReady)."
+        )
     }
 
     /**
@@ -1569,6 +1601,39 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
                     TAG,
                     seekOverride = seek
             )
+
+            savePagePlaybackProgress(seek)
+        }
+    }
+
+    /**
+     * Writes "where the user left off" for the page that owns the current queue.
+     *
+     * <p>Runs on every state save (periodic tick, pause, track change, service teardown),
+     * which is exactly the cadence the resume feature needs — no separate timer. The page
+     * key comes from the queue's origin, so a page whose queue is no longer playing keeps
+     * the position it had when the user moved on.</p>
+     *
+     * @param seek Current playback offset, captured on the main thread by the caller.
+     */
+    private fun savePagePlaybackProgress(seek: Long) {
+        if (!BehaviourPreferences.isPlaybackProgressRemembered()) return
+
+        val pageKey = MediaPlaybackManager.getOriginKey() ?: return
+        val song = MediaPlaybackManager.getCurrentSong() ?: return
+
+        /*
+         * A stopped, un-prepared or freshly restored player reports 0 as its current
+         * position. State is saved on pause, on teardown and on service creation, so
+         * without this guard those saves would keep overwriting a real offset with zero —
+         * which is exactly what "resume always starts from the beginning" looks like.
+         * Zero is only recorded while playback is genuinely running.
+         */
+        val isPlaying = isPlayerInitialized && player.isPlaying
+        if (seek <= 0L && !isPlaying) return
+
+        serviceScope.launch(Dispatchers.IO) {
+            pageProgressRepository.record(pageKey, song.hash, seek)
         }
     }
 

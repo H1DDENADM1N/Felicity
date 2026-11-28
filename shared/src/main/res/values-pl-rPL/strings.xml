@@ -557,4 +557,11 @@
     <string name="status_bar_lyrics_line_count_summary">Maksymalna liczba linii dla długiego tekstu (1 = pojedyncza przewijana linia, 2–4 = zawijanie). Przydatne dla długich napisów audiobooków.</string>
     <string name="status_bar_lyrics_brightness">Jasność</string>
     <string name="status_bar_lyrics_opacity">Nieprzezroczystość</string>
+
+    <!-- Page playback progress -->
+    <string name="remember_playback_progress">Zapamiętuj postęp odtwarzania</string>
+    <string name="remember_playback_progress_summary">Dodaje przycisk „Wznów” między Odtwarzaj i Losuj na stronach albumów, wykonawców, gatunków i podobnych; wznawia ostatni utwór od miejsca, w którym przerwano.</string>
+    <string name="continue_playback">Wznów</string>
+    <string name="playback_progress_song_missing">Ostatnio odtwarzany utwór nie znajduje się już na tej liście.</string>
+    <string name="playback_progress_none">Brak zapisanego postępu — odtwarzanie od pierwszego utworu.</string>
 </resources>

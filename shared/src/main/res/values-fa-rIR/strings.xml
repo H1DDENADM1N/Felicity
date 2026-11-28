@@ -542,4 +542,11 @@
     <string name="status_bar_lyrics_line_count_summary">حداکثر خطوط برای شکستن شعر طولانی (1 = خط تکی متحرک، 2–4 = شکستهشده). برای زیرنویسهای طولانی کتاب صوتی مفید است.</string>
     <string name="status_bar_lyrics_brightness">روشنایی</string>
     <string name="status_bar_lyrics_opacity">میزان شفافیت</string>
+
+    <!-- Page playback progress -->
+    <string name="remember_playback_progress">به‌خاطر سپردن پیشرفت پخش</string>
+    <string name="remember_playback_progress_summary">در صفحه‌های آلبوم، هنرمند، سبک و مانند آن، دکمهٔ «ادامه» را میان «پخش» و «پخش تصادفی» اضافه می‌کند و آخرین آهنگ را از همان‌جا که رها کرده‌اید ادامه می‌دهد.</string>
+    <string name="continue_playback">ادامه</string>
+    <string name="playback_progress_song_missing">آخرین آهنگ پخش‌شده دیگر در این فهرست نیست.</string>
+    <string name="playback_progress_none">هنوز پیشرفتی ثبت نشده است — از نخستین آهنگ آغاز می‌شود.</string>
 </resources>
