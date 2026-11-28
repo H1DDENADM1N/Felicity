@@ -560,4 +560,13 @@
     <string name="continue_playback">Reprendre</string>
     <string name="playback_progress_song_missing">La dernière chanson lue ne figure plus dans cette liste.</string>
     <string name="playback_progress_none">Aucune progression enregistrée — la lecture démarre à la première chanson.</string>
+    <string name="mixes_blacklist">Liste noire des Mixes</string>
+    <string name="mixes_blacklist_desc">Dossiers exclus de Recommandé, Découvrir et Choix aléatoire.</string>
+    <string name="mixes_blacklist_screen_summary">Les chansons des dossiers sélectionnés n\'apparaîtront jamais dans les mixes.</string>
+    <string name="mixes_blacklist_count">%1$d dossiers exclus</string>
+    <string name="mixes_blacklist_none">Aucun dossier exclu</string>
+    <string name="mixes_blacklist_clear_all">Tout effacer</string>
+    <string name="mixes_blacklist_excluded_by_parent">Déjà exclu par un dossier parent</string>
+    <string name="mixes_blacklist_no_folders">Aucun dossier de musique. Ajoutez-en un depuis Gérer les dossiers de musique.</string>
+    <string name="mixes_blacklist_cleared">Liste noire des Mixes effacée</string>
 </resources>

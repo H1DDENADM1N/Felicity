@@ -533,4 +533,13 @@
     <string name="continue_playback">Continuar</string>
     <string name="playback_progress_song_missing">La última canción reproducida ya no está en esta lista.</string>
     <string name="playback_progress_none">Aún no hay progreso de reproducción: se empezará por la primera canción.</string>
+    <string name="mixes_blacklist">Lista de exclusión de Mixes</string>
+    <string name="mixes_blacklist_desc">Carpetas excluidas de Recomendado, Descubrir y Selección aleatoria.</string>
+    <string name="mixes_blacklist_screen_summary">Las canciones de las carpetas seleccionadas nunca aparecerán en los mixes.</string>
+    <string name="mixes_blacklist_count">%1$d carpetas excluidas</string>
+    <string name="mixes_blacklist_none">Ninguna carpeta excluida</string>
+    <string name="mixes_blacklist_clear_all">Borrar todo</string>
+    <string name="mixes_blacklist_excluded_by_parent">Ya excluida por una carpeta superior</string>
+    <string name="mixes_blacklist_no_folders">Aún no hay carpetas de música. Añade una desde Gestionar carpetas de música.</string>
+    <string name="mixes_blacklist_cleared">Lista de exclusión de Mixes borrada</string>
 </resources>

@@ -535,4 +535,13 @@
     <string name="continue_playback">Riprendi</string>
     <string name="playback_progress_song_missing">L\'ultimo brano riprodotto non è più in questo elenco.</string>
     <string name="playback_progress_none">Nessun avanzamento salvato: si parte dal primo brano.</string>
+    <string name="mixes_blacklist">Lista nera dei Mixes</string>
+    <string name="mixes_blacklist_desc">Cartelle escluse da Consigliato, Scopri e Scelta casuale.</string>
+    <string name="mixes_blacklist_screen_summary">Le canzoni nelle cartelle selezionate non appariranno mai nei mix.</string>
+    <string name="mixes_blacklist_count">%1$d cartelle escluse</string>
+    <string name="mixes_blacklist_none">Nessuna cartella esclusa</string>
+    <string name="mixes_blacklist_clear_all">Cancella tutto</string>
+    <string name="mixes_blacklist_excluded_by_parent">Già esclusa da una cartella padre</string>
+    <string name="mixes_blacklist_no_folders">Nessuna cartella musicale. Aggiungine una da Gestisci cartelle musicali.</string>
+    <string name="mixes_blacklist_cleared">Lista nera dei Mixes cancellata</string>
 </resources>

@@ -535,4 +535,13 @@
     <string name="continue_playback">Devam et</string>
     <string name="playback_progress_song_missing">Son çalınan şarkı artık bu listede değil.</string>
     <string name="playback_progress_none">Henüz oynatma ilerlemesi yok — ilk şarkıdan başlanacak.</string>
+    <string name="mixes_blacklist">Mixes Kara Listesi</string>
+    <string name="mixes_blacklist_desc">Önerilen, Keşfet ve Rastgele Seçim\'den hariç tutulan klasörler.</string>
+    <string name="mixes_blacklist_screen_summary">Seçtiğiniz klasörlerdeki şarkılar mikslerde hiç görünmeyecek.</string>
+    <string name="mixes_blacklist_count">%1$d klasör hariç tutuldu</string>
+    <string name="mixes_blacklist_none">Hariç tutulan klasör yok</string>
+    <string name="mixes_blacklist_clear_all">Tümünü temizle</string>
+    <string name="mixes_blacklist_excluded_by_parent">Üst klasör tarafından zaten hariç tutuldu</string>
+    <string name="mixes_blacklist_no_folders">Henüz müzik klasörü yok. Müzik Klasörlerini Yönet\'ten bir tane ekleyin.</string>
+    <string name="mixes_blacklist_cleared">Mixes kara listesi temizlendi</string>
 </resources>

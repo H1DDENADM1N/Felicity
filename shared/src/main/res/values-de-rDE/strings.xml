@@ -535,4 +535,13 @@
     <string name="continue_playback">Fortsetzen</string>
     <string name="playback_progress_song_missing">Der zuletzt gespielte Titel ist nicht mehr in dieser Liste.</string>
     <string name="playback_progress_none">Noch kein Wiedergabefortschritt – die Wiedergabe beginnt mit dem ersten Titel.</string>
+    <string name="mixes_blacklist">Mixes-Sperrliste</string>
+    <string name="mixes_blacklist_desc">Ordner, die von „Empfohlen", „Entdecken" und „Zufällige Auswahl" ausgeschlossen sind.</string>
+    <string name="mixes_blacklist_screen_summary">Lieder in den ausgewählten Ordnern erscheinen nie in den Mixes.</string>
+    <string name="mixes_blacklist_count">%1$d Ordner ausgeschlossen</string>
+    <string name="mixes_blacklist_none">Keine Ordner ausgeschlossen</string>
+    <string name="mixes_blacklist_clear_all">Alle löschen</string>
+    <string name="mixes_blacklist_excluded_by_parent">Bereits durch einen übergeordneten Ordner ausgeschlossen</string>
+    <string name="mixes_blacklist_no_folders">Noch keine Musikordner. Füge einen über „Musikordner verwalten" hinzu.</string>
+    <string name="mixes_blacklist_cleared">Mixes-Sperrliste gelöscht</string>
 </resources>
