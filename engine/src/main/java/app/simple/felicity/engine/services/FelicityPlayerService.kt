@@ -120,7 +120,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
     // Helper property to access the active ExoPlayer to minimize diffs
     private val player: ExoPlayer
         get() = playerManager.activePlayer ?: throw IllegalStateException("Player not initialized")
-    
+
     private var renderersFactory: DefaultRenderersFactory? = null
 
     /**
@@ -537,7 +537,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
         val mediaItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val currentIndex = player.currentMediaItemIndex
         val currentPos = player.currentPosition
-        val playWhenReady = player.playWhenReady
+        val playWhenReady = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
 
         // Release the old player to free up codecs/resources
         playerManager.release()
@@ -565,7 +565,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
         val mediaItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val currentIndex = player.currentMediaItemIndex
         val currentPos = player.currentPosition
-        val playWhenReady = player.playWhenReady
+        val playWhenReady = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
         val hiresEnabled = AudioPreferences.isHiresOutputEnabled()
 
         Log.i(TAG, "Switching audio mode to: ${if (hiresEnabled) "Hi-Res (32-bit Float)" else "Standard (16-bit PCM)"}")
@@ -685,11 +685,11 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
          * Never read the play/pause state from the failing player alone.
          *
          * A decoding error is reported after CrossfadePlayerManager has aborted its fade,
-         * and aborting pauses/stops the slots involved — so by the time this runs,
-         * playWhenReady is already false even though the user never pressed pause. Trusting
-         * it here rebuilds the engine into a paused state, which is exactly the "the song
-         * stopped and the new one never starts" report. The manager's own last reported
-         * state survives the abort and reflects what the user actually asked for.
+         * and by that point the active player may be the prerolled incoming slot, whose
+         * playWhenReady is false because it was never started. Trusting that value rebuilds
+         * the engine into a paused state, which is exactly the "the current song stops and
+         * the one I tapped never starts" report. The manager's last reported state survives
+         * the abort and reflects what the user actually asked for.
          */
         val wasPlayWhenReady = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
 
@@ -714,16 +714,16 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             return
         }
 
-        // Keep the position the user was at. The buffer belongs to the discarded player,
+        // Keep the position the user was at. The buffer belonged to the discarded player,
         // but the file itself is decoded from scratch by FFmpeg, so seeking is safe and
-        // avoids the jarring jump back to 0:00 that made the fallback look like a restart.
+        // avoids the jump back to 0:00 that made the fallback look like a restart.
         player.setMediaItems(mediaItems, currentIndex, resumePosition)
         player.playWhenReady = wasPlayWhenReady
         player.prepare()
 
         Log.i(
                 TAG, "FFmpeg fallback: re-trying '${failedItem.mediaId}' at ${resumePosition}ms " +
-                        "with FFmpeg (playWhenReady=$wasPlayWhenReady)."
+                "with FFmpeg (playWhenReady=$wasPlayWhenReady)."
         )
     }
 
@@ -741,7 +741,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
         val mediaItems = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
         val currentIndex = player.currentMediaItemIndex
         val currentPos = player.currentPosition
-        val playWhenReady = player.playWhenReady
+        val playWhenReady = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
 
         playerManager.release()
 
@@ -1281,7 +1281,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             if (reason == Player.DISCONTINUITY_REASON_SEEK && !isItemSwitch) {
                 debouncedSavePlaybackState()
             }
-            
+
             if (isItemRemoved || isItemSwitch) {
                 previousItemEndPositionMs = oldPosition.positionMs
                 // Use our cached duration rather than player.duration — by this point
@@ -1293,7 +1293,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
                 // player is often already buffering the next track, which makes isPlaying return
                 // false even though the user is absolutely in "play" mode. Using playWhenReady
                 // instead captures what the user actually wants, not a fleeting buffer state.
-                wasPlayingBeforeTransition = player.playWhenReady
+                wasPlayingBeforeTransition = player.playWhenReady || MediaPlaybackManager.isPlaybackActive()
                 // Reset the cached duration so it does not bleed into the next track's skip
                 // check in the unlikely event that STATE_READY is delayed for the new item.
                 currentItemDurationMs = 0L
@@ -1541,7 +1541,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         savePlaybackStateToDatabase()
-        if (!player.playWhenReady || player.mediaItemCount == 0) {
+        if (!(player.playWhenReady || player.mediaItemCount == 0 || MediaPlaybackManager.isPlaybackActive())) {
             stopSelf()
         }
         super.onTaskRemoved(rootIntent)
