@@ -3,19 +3,29 @@ package app.simple.felicity.extensions.fragments
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.simple.felicity.R
 import app.simple.felicity.adapters.ui.page.PageAdapter
 import app.simple.felicity.callbacks.GeneralAdapterCallbacks
+import app.simple.felicity.constants.CommonPreferencesConstants
+import app.simple.felicity.decorations.fastscroll.AlphabetIndexBar
+import app.simple.felicity.decorations.fastscroll.SlideFastScroller
+import app.simple.felicity.decorations.itemdecorations.FooterSpacingItemDecoration
 import app.simple.felicity.decorations.itemdecorations.PageSpacingItemDecoration
 import app.simple.felicity.decorations.utils.RecyclerViewUtils.addItemDecorationSafely
 import app.simple.felicity.dialogs.pages.PageSortDialog.Companion.showPageSortDialog
 import app.simple.felicity.dialogs.songs.ShuffleDialog.Companion.showShuffleDialog
+import app.simple.felicity.extensions.alphabet.AlphabetSections
 import app.simple.felicity.preferences.AppearancePreferences
 import app.simple.felicity.preferences.BehaviourPreferences
 import app.simple.felicity.preferences.PagePreferences
@@ -101,6 +111,21 @@ abstract class BasePageFragment : MediaFragment() {
     private var latestProgress: PagePlaybackProgress? = null
 
     /**
+     * Song names in the order the page shows them. Kept so the alphabet bar can be rebuilt when
+     * only the scroll style changes and the page data therefore stays identical.
+     */
+    private var alphabetNames: List<String?>? = null
+    private var alphabetOffset = 0
+    private var alphabetScrollListener: RecyclerView.OnScrollListener? = null
+
+    /**
+     * Sort field the page's song list uses, or -1 when the page has no name sort. Subclasses
+     * override this with the matching [PagePreferences] getter so the bar only appears where
+     * letters actually mean something.
+     */
+    protected open fun pageSongSortField(): Int = -1
+
+    /**
      * Called when the user taps the overflow menu button in the page header.
      * Each subclass shows its own popup with the appropriate action items.
      *
@@ -128,6 +153,7 @@ abstract class BasePageFragment : MediaFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         pageRecyclerView.requireAttachedMiniPlayer()
+        pageRecyclerView.attachSlideScroller()
         postponeEnterTransition()
 
         // Seed the cache off the main thread — the first read must not block the first frame.
@@ -146,6 +172,10 @@ abstract class BasePageFragment : MediaFragment() {
     }
 
     override fun onDestroyView() {
+        alphabetScrollListener?.let { pageRecyclerView.removeOnScrollListener(it) }
+        alphabetScrollListener = null
+        alphabetNames = null
+        pageRecyclerView.detachPageAlphabetBar()
         pageAdapter = null
         super.onDestroyView()
     }
@@ -161,6 +191,118 @@ abstract class BasePageFragment : MediaFragment() {
         if (key == BehaviourPreferences.REMEMBER_PLAYBACK_PROGRESS) {
             pageAdapter?.refreshHeader()
         }
+        if (key == UserInterfacePreferences.SONG_LIST_SCROLL_STYLE) {
+            applyPageAlphabetBar()
+        }
+    }
+
+    /**
+     * Shows the alphabet bar for the page's songs, or the plain slider when the page is not
+     * ordered by name. The bar is placed past the adapter's header and info blocks, so a cell
+     * jump lands on the first song of that bucket.
+     */
+    private fun applyPageAlphabetBar() {
+        val songCount = latestPageData?.songs?.size ?: 0
+        // Ask the adapter where the songs begin: counting backwards from the item count also
+        // swallows the sections pages put after the songs.
+        val offset = (pageRecyclerView.adapter as? PageAdapter)
+                ?.firstSongPosition()
+                ?.takeIf { it != RecyclerView.NO_POSITION }
+                ?: ((pageRecyclerView.adapter?.itemCount ?: 0) - songCount).coerceAtLeast(0)
+        alphabetOffset = offset
+        val sections = alphabetNames
+                ?.let { AlphabetSections.forNames(it, UserInterfacePreferences.getSongListScrollStyle()) }
+                ?.map { AlphabetSections.Section(it.label, it.position + offset) }
+
+        if (sections.isNullOrEmpty()) {
+            pageRecyclerView.detachPageAlphabetBar()
+            pageRecyclerView.setSlideScrollerVisible(true)
+            return
+        }
+
+        val bar = AlphabetIndexBar.attach(pageRecyclerView)
+        bar.setContentInsets(top = statusBarInset() + dp(8), bottom = pageFooterInset())
+        bar.setCells(sections.map { AlphabetIndexBar.Cell(it.label, it.position) })
+        bar.post { pageRecyclerView.takeIf { isAdded }?.let { syncPageAlphabetBar(it) } }
+        bar.setOnCellSelectedListener { cell ->
+            if (cell.position >= 0) {
+                (pageRecyclerView.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+                        /* position = */ cell.position,
+                        /* offset = */ dp(8))
+            }
+        }
+
+        if (alphabetScrollListener == null) {
+            alphabetScrollListener = object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    syncPageAlphabetBar(recyclerView)
+                }
+
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    syncPageAlphabetBar(recyclerView)
+                }
+            }.also { pageRecyclerView.addOnScrollListener(it) }
+        }
+        syncPageAlphabetBar(pageRecyclerView)
+        pageRecyclerView.setSlideScrollerVisible(false)
+    }
+
+    /** Keeps the filled cell on the bucket of the first visible row. */
+    private fun syncPageAlphabetBar(recyclerView: RecyclerView) {
+        val bar = (recyclerView.parent as? ViewGroup)
+                ?.children
+                ?.filterIsInstance<AlphabetIndexBar>()
+                ?.firstOrNull() ?: return
+        val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+        // The row straddling the top edge usually belongs to the previous letter, so prefer the
+        // first completely visible row before falling back to the partially visible one.
+        val position = layoutManager.findFirstCompletelyVisibleItemPosition()
+                .takeIf { it != RecyclerView.NO_POSITION }
+                ?: layoutManager.findFirstVisibleItemPosition()
+        if (position != RecyclerView.NO_POSITION) {
+            // Cells already key by adapter position, so the raw first-visible position maps onto
+            // them directly; the header and info blocks simply fall before the first cell.
+            bar.setCurrentPosition(position)
+        }
+    }
+
+    /** Pages draw their header inside the list, so only the status bar has to be cleared. */
+    private fun statusBarInset(): Int {
+        val insets = runCatching { ViewCompat.getRootWindowInsets(requireView()) }.getOrNull()
+        return insets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+    }
+
+    /** The list already reserves the mini player's footprint through a footer decoration. */
+    private fun pageFooterInset(): Int {
+        for (i in 0 until pageRecyclerView.itemDecorationCount) {
+            val decoration = pageRecyclerView.getItemDecorationAt(i)
+            if (decoration is FooterSpacingItemDecoration) {
+                return decoration.footerHeight + dp(8)
+            }
+        }
+        return dp(80)
+    }
+
+    private fun RecyclerView.attachSlideScroller() {
+        val scroller = SlideFastScroller.attach(this)
+        scroller.setFadeToIdleMode(true)
+        scroller.setEnabledWhileEmpty(false)
+        scroller.setIdleAlpha(0.4F)
+    }
+
+    /** The slide scroller drops its instance on attach, so look it up by type to toggle it. */
+    private fun RecyclerView.setSlideScrollerVisible(visible: Boolean) {
+        (parent as? ViewGroup)?.children?.filterIsInstance<SlideFastScroller>()
+                ?.forEach { it.visibility = if (visible) View.VISIBLE else View.GONE }
+    }
+
+    private fun RecyclerView.detachPageAlphabetBar() {
+        val container = parent as? ViewGroup ?: return
+        container.children.filterIsInstance<AlphabetIndexBar>().forEach { container.removeView(it) }
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
     }
 
     /**
@@ -206,6 +348,13 @@ abstract class BasePageFragment : MediaFragment() {
                 pageRecyclerView.adapter = pageAdapter
             }
         }
+
+        alphabetNames = if (pageSongSortField() == CommonPreferencesConstants.BY_TITLE) {
+            data.songs.map { it.title ?: it.name }
+        } else {
+            null
+        }
+        applyPageAlphabetBar()
 
         requireView().startTransitionOnPreDraw()
     }

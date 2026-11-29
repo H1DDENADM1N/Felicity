@@ -83,6 +83,19 @@ class PageAdapter(
     private val items = mutableListOf<PageItem>()
 
     /**
+     * Adapter position of the first song row, or [RecyclerView.NO_POSITION] when the page
+     * shows no songs.
+     *
+     * <p>Pages put a header and sometimes an info block in front of the songs, so anything
+     * that maps song indexes onto adapter positions — the alphabet bar's buckets — has to
+     * ask instead of assuming the songs start at zero.</p>
+     */
+    fun firstSongPosition(): Int {
+        val position = items.indexOfFirst { it is PageItem.SongItem }
+        return if (position >= 0) position else RecyclerView.NO_POSITION
+    }
+
+    /**
      * Latest saved playback position for this page, or null when the page has never been
      * played. Supplied through [updateProgress] and only read while binding the header.
      */

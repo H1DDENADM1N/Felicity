@@ -120,8 +120,12 @@ open class PanelFragment : MediaFragment() {
     private fun syncAlphabetBarWithScroll(recyclerView: RecyclerView) {
         val parent = recyclerView.parent as? ViewGroup ?: return
         val bar = parent.children.filterIsInstance<AlphabetIndexBar>().firstOrNull() ?: return
-        val position = (recyclerView.layoutManager as? LinearLayoutManager)
-                ?.findFirstVisibleItemPosition() ?: return
+        val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+        // The row straddling the top edge usually belongs to the previous letter, so prefer the
+        // first completely visible row before falling back to the partially visible one.
+        val position = layoutManager.findFirstCompletelyVisibleItemPosition()
+                .takeIf { it != RecyclerView.NO_POSITION }
+                ?: layoutManager.findFirstVisibleItemPosition()
 
         if (position != RecyclerView.NO_POSITION) {
             bar.setCurrentPosition(position)

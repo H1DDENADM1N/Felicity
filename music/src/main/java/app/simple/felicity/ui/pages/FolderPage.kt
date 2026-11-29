@@ -23,6 +23,7 @@ import app.simple.felicity.viewmodels.viewer.FolderViewerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.coroutines.launch
+import app.simple.felicity.preferences.PagePreferences
 
 @AndroidEntryPoint
 class FolderPage : BasePageFragment() {
@@ -62,6 +63,9 @@ class FolderPage : BasePageFragment() {
     override fun resortPageData() {
         folderViewerViewModel.resort()
     }
+
+    /** The bar only makes sense while this page's songs are ordered by name. */
+    override fun pageSongSortField(): Int = PagePreferences.getFolderSort()
 
     override fun onMenuClicked(view: View) {
         viewLifecycleOwner.lifecycleScope.launch {

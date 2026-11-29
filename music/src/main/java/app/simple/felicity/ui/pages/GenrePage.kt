@@ -23,6 +23,7 @@ import app.simple.felicity.viewmodels.viewer.GenreViewerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.coroutines.launch
+import app.simple.felicity.preferences.PagePreferences
 
 @AndroidEntryPoint
 class GenrePage : BasePageFragment() {
@@ -62,6 +63,9 @@ class GenrePage : BasePageFragment() {
     override fun resortPageData() {
         genreViewerViewModel.resort()
     }
+
+    /** The bar only makes sense while this page's songs are ordered by name. */
+    override fun pageSongSortField(): Int = PagePreferences.getGenreSort()
 
     override fun onMenuClicked(view: View) {
         viewLifecycleOwner.lifecycleScope.launch {
