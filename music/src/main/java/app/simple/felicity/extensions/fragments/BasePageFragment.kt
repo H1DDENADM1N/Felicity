@@ -117,6 +117,7 @@ abstract class BasePageFragment : MediaFragment() {
     private var alphabetNames: List<String?>? = null
     private var alphabetOffset = 0
     private var alphabetScrollListener: RecyclerView.OnScrollListener? = null
+    private var attachedAlphabetBar: AlphabetIndexBar? = null
 
     /**
      * Sort field the page's song list uses, or -1 when the page has no name sort. Subclasses
@@ -175,7 +176,7 @@ abstract class BasePageFragment : MediaFragment() {
         alphabetScrollListener?.let { pageRecyclerView.removeOnScrollListener(it) }
         alphabetScrollListener = null
         alphabetNames = null
-        pageRecyclerView.detachPageAlphabetBar()
+        removeAttachedAlphabetBar()
         pageAdapter = null
         super.onDestroyView()
     }
@@ -215,12 +216,16 @@ abstract class BasePageFragment : MediaFragment() {
                 ?.map { AlphabetSections.Section(it.label, it.position + offset) }
 
         if (sections.isNullOrEmpty()) {
-            pageRecyclerView.detachPageAlphabetBar()
+            removeAttachedAlphabetBar()
             pageRecyclerView.setSlideScrollerVisible(true)
             return
         }
 
+        // All pages share the activity's container, so a bar left behind by the previous page
+        // still carries its own cells; drop it and attach a fresh one for this page.
+        removeAttachedAlphabetBar()
         val bar = AlphabetIndexBar.attach(pageRecyclerView)
+        attachedAlphabetBar = bar
         bar.setContentInsets(top = statusBarInset() + dp(8), bottom = pageFooterInset())
         bar.setCells(sections.map { AlphabetIndexBar.Cell(it.label, it.position) })
         bar.post { pageRecyclerView.takeIf { isAdded }?.let { syncPageAlphabetBar(it) } }
@@ -249,10 +254,7 @@ abstract class BasePageFragment : MediaFragment() {
 
     /** Keeps the filled cell on the bucket of the first visible row. */
     private fun syncPageAlphabetBar(recyclerView: RecyclerView) {
-        val bar = (recyclerView.parent as? ViewGroup)
-                ?.children
-                ?.filterIsInstance<AlphabetIndexBar>()
-                ?.firstOrNull() ?: return
+        val bar = attachedAlphabetBar ?: return
         val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
         // The row straddling the top edge usually belongs to the previous letter, so prefer the
         // first completely visible row before falling back to the partially visible one.
@@ -284,6 +286,9 @@ abstract class BasePageFragment : MediaFragment() {
     }
 
     private fun RecyclerView.attachSlideScroller() {
+        // Same shared container: drop whatever slider the previous page left behind.
+        (parent as? ViewGroup)?.children?.filterIsInstance<SlideFastScroller>()
+                ?.forEach { (it.parent as? ViewGroup)?.removeView(it) }
         val scroller = SlideFastScroller.attach(this)
         scroller.setFadeToIdleMode(true)
         scroller.setEnabledWhileEmpty(false)
@@ -299,6 +304,17 @@ abstract class BasePageFragment : MediaFragment() {
     private fun RecyclerView.detachPageAlphabetBar() {
         val container = parent as? ViewGroup ?: return
         container.children.filterIsInstance<AlphabetIndexBar>().forEach { container.removeView(it) }
+    }
+
+    /** Drops the bar this page attached, or any bar a previous page left in the shared container. */
+    private fun removeAttachedAlphabetBar() {
+        val bar = attachedAlphabetBar
+                ?: (pageRecyclerView.parent as? ViewGroup)
+                        ?.children
+                        ?.filterIsInstance<AlphabetIndexBar>()
+                        ?.firstOrNull()
+        (bar?.parent as? ViewGroup)?.removeView(bar)
+        attachedAlphabetBar = null
     }
 
     private fun dp(value: Int): Int {
