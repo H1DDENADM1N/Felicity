@@ -293,6 +293,19 @@ abstract class BasePageFragment : MediaFragment() {
         scroller.setFadeToIdleMode(true)
         scroller.setEnabledWhileEmpty(false)
         scroller.setIdleAlpha(0.4F)
+        // Pages carry no spacing decorations, so hand the track its insets: otherwise the thumb
+        // travels under the status bar and hides behind the mini player.
+        applyScrollerInsets(scroller)
+    }
+
+    private fun applyScrollerInsets(scroller: SlideFastScroller) {
+        val apply = {
+            scroller.setTrackTopPadding(statusBarInset() + dp(8))
+            scroller.setTrackBottomPadding(pageFooterInset())
+        }
+        apply()
+        // The window insets and the footer spacing can settle a frame later.
+        scroller.post { if (isAdded) apply() }
     }
 
     /** The slide scroller drops its instance on attach, so look it up by type to toggle it. */
