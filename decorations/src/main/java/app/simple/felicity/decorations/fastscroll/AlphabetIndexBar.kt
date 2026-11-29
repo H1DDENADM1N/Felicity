@@ -60,7 +60,9 @@ class AlphabetIndexBar @JvmOverloads constructor(
     private var bottomInset = dp(16f)
     private var cellHeight = 0f
     private var contentTop = 0f
-    private val maxCellHeight = dp(160f)
+    // Caps how far apart the labels drift when a list only fills a few buckets; the column
+    // stays centred in the list instead of stretching to the full height.
+    private val maxCellHeight = dp(32f)
     private val bubbleGap = dp(4f)
     private val bubbleSize = dp(80f)
     private val bubbleRise = dp(40f)
@@ -337,10 +339,10 @@ class AlphabetIndexBar @JvmOverloads constructor(
     }
 
     private fun ensureBubble(): TextView? {
-        val parent = parent as? FrameLayout ?: return null
+        val container = parent as? ViewGroup ?: return null
         val existing = bubbleView
         if (existing != null) {
-            if (existing.parent === parent) return existing
+            if (existing.parent === container) return existing
             (existing.parent as? ViewGroup)?.removeView(existing)
         }
 
@@ -356,12 +358,27 @@ class AlphabetIndexBar @JvmOverloads constructor(
             visibility = View.GONE
         }
         applyBubbleColors(bubble)
-        parent.addView(bubble, FrameLayout.LayoutParams(bubbleSize, bubbleSize).apply {
-            gravity = (if (isRtl) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
-            if (isRtl) marginStart = touchWidth + bubbleGap else marginEnd = touchWidth + bubbleGap
-        })
+        container.addView(bubble, bubbleLayoutParams(container, isRtl))
         bubbleView = bubble
         return bubble
+    }
+
+    /**
+     * Panels live in a FrameLayout where gravity can place the bubble; detail pages live in the
+     * activity's CoordinatorLayout, which ignores gravity, so there the edge comes from a margin.
+     */
+    private fun bubbleLayoutParams(container: ViewGroup, isRtl: Boolean): ViewGroup.LayoutParams {
+        val edge = touchWidth + bubbleGap
+        if (container is FrameLayout) {
+            return FrameLayout.LayoutParams(bubbleSize, bubbleSize).apply {
+                gravity = (if (isRtl) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
+                if (isRtl) marginStart = edge else marginEnd = edge
+            }
+        }
+        val width = container.width.takeIf { it > 0 } ?: 0
+        return ViewGroup.MarginLayoutParams(bubbleSize, bubbleSize).apply {
+            marginStart = if (isRtl) edge else (width - edge - bubbleSize).coerceAtLeast(0)
+        }
     }
 
     private fun applyBubbleColors(bubble: TextView) {
