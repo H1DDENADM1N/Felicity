@@ -560,4 +560,8 @@
     <string name="mixes_blacklist_excluded_by_parent">Уже исключено родительской папкой</string>
     <string name="mixes_blacklist_no_folders">Пока нет папок с музыкой. Добавьте её в «Управление папками с музыкой».</string>
     <string name="mixes_blacklist_cleared">Чёрный список Mixes очищен</string>
+    <string name="alphabet_index_when_title_sorted">Алфавитный указатель</string>
+    <string name="alphabet_index_when_title_sorted_summary">Только при сортировке по названию. Песни группируются по первой букве, поэтому названия с цифрами уходят после Z.</string>
+    <string name="scroll_style_slider">Ползунок</string>
+    <string name="scroll_style_index">Указатель</string>
 </resources>

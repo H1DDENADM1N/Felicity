@@ -558,4 +558,8 @@
     <string name="mixes_blacklist_excluded_by_parent">قبلاً توسط پوشه والد مستثنی شده است</string>
     <string name="mixes_blacklist_no_folders">هنوز پوشه موسیقی وجود ندارد. یکی را از مدیریت پوشه‌های موسیقی اضافه کنید.</string>
     <string name="mixes_blacklist_cleared">لیست سیاه Mixes پاک شد</string>
+    <string name="alphabet_index_when_title_sorted">نوار نمایه الفبا</string>
+    <string name="alphabet_index_when_title_sorted_summary">فقط هنگام مرتب‌سازی بر اساس عنوان. آهنگ‌ها بر پایه حرف اول گروه‌بندی می‌شوند، پس عنوان‌های عددی بعد از Z می‌آیند.</string>
+    <string name="scroll_style_slider">لغزنده</string>
+    <string name="scroll_style_index">نمایه</string>
 </resources>

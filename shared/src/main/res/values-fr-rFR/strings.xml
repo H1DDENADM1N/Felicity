@@ -569,4 +569,8 @@
     <string name="mixes_blacklist_excluded_by_parent">Déjà exclu par un dossier parent</string>
     <string name="mixes_blacklist_no_folders">Aucun dossier de musique. Ajoutez-en un depuis Gérer les dossiers de musique.</string>
     <string name="mixes_blacklist_cleared">Liste noire des Mixes effacée</string>
+    <string name="alphabet_index_when_title_sorted">Barre d\'index alphabétique</string>
+    <string name="alphabet_index_when_title_sorted_summary">Uniquement en tri par titre. Les morceaux sont regroupés par initiale, les titres numériques passent après le Z.</string>
+    <string name="scroll_style_slider">Curseur</string>
+    <string name="scroll_style_index">Index</string>
 </resources>

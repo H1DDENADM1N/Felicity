@@ -544,4 +544,8 @@
     <string name="mixes_blacklist_excluded_by_parent">Già esclusa da una cartella padre</string>
     <string name="mixes_blacklist_no_folders">Nessuna cartella musicale. Aggiungine una da Gestisci cartelle musicali.</string>
     <string name="mixes_blacklist_cleared">Lista nera dei Mixes cancellata</string>
+    <string name="alphabet_index_when_title_sorted">Barra indice alfabetico</string>
+    <string name="alphabet_index_when_title_sorted_summary">Solo con ordinamento per titolo. I brani vengono raggruppati per iniziale, i titoli numerici finiscono dopo la Z.</string>
+    <string name="scroll_style_slider">Cursore</string>
+    <string name="scroll_style_index">Indice</string>
 </resources>

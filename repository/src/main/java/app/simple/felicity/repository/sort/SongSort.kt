@@ -1,19 +1,32 @@
 package app.simple.felicity.repository.sort
 
+import android.icu.text.CollationKey
 import androidx.appcompat.widget.AppCompatTextView
 import app.simple.felicity.constants.CommonPreferencesConstants
 import app.simple.felicity.preferences.SongsPreferences
+import app.simple.felicity.preferences.UserInterfacePreferences
 import app.simple.felicity.repository.models.Audio
 import app.simple.felicity.shared.R
+import app.simple.felicity.shared.utils.AlphabetIndex
 
 object SongSort {
 
     fun List<Audio>.sorted(): List<Audio> {
         return when (SongsPreferences.getSongSort()) {
-            CommonPreferencesConstants.BY_TITLE -> when (SongsPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.title?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.title?.lowercase() }
-                else -> this
+            CommonPreferencesConstants.BY_TITLE -> when {
+                UserInterfacePreferences.getSongListScrollStyle() ==
+                        UserInterfacePreferences.SONG_LIST_SCROLL_STYLE_ALPHABET_INDEX -> {
+                    when (SongsPreferences.getSortingStyle()) {
+                        CommonPreferencesConstants.ASCENDING -> sortByLocaleInitialLetter()
+                        CommonPreferencesConstants.DESCENDING -> sortByLocaleInitialLetter().reversed()
+                        else -> this
+                    }
+                }
+                else -> when (SongsPreferences.getSortingStyle()) {
+                    CommonPreferencesConstants.ASCENDING -> sortedBy { it.title?.lowercase() }
+                    CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.title?.lowercase() }
+                    else -> this
+                }
             }
             CommonPreferencesConstants.BY_ARTIST -> when (SongsPreferences.getSortingStyle()) {
                 CommonPreferencesConstants.ASCENDING -> sortedBy { it.artist?.lowercase() }
@@ -62,6 +75,27 @@ object SongSort {
             }
             else -> this
         }
+    }
+
+    /**
+     * Primary key: ICU bucket index, which follows the app language (Latin, Cyrillic,
+     * Persian, pinyin-backed Chinese, ...). Secondary key: the collator the buckets were
+     * built with, so the order inside a bucket agrees with how the bucket was chosen.
+     * Collation keys are computed once per item instead of once per comparison.
+     */
+    private fun List<Audio>.sortByLocaleInitialLetter(): List<Audio> {
+        if (!AlphabetIndex.isAvailable()) return sortedBy { it.title?.lowercase() }
+
+        val index = AlphabetIndex.immutable()
+        val collator = AlphabetIndex.collator()
+
+        return map { audio ->
+            val name = audio.title ?: audio.name ?: ""
+            Triple(audio, index.getBucketIndex(name), collator.getCollationKey(name))
+        }.sortedWith(
+                compareBy<Triple<Audio, Int, CollationKey>> { it.second }
+                        .thenComparator { a, b -> a.third.compareTo(b.third) }
+        ).map { it.first }
     }
 
     fun List<Audio>.sort(): List<Audio> {

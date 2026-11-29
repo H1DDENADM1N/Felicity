@@ -573,4 +573,8 @@
     <string name="mixes_blacklist_excluded_by_parent">Już wykluczone przez folder nadrzędny</string>
     <string name="mixes_blacklist_no_folders">Nie ma jeszcze folderów z muzyką. Dodaj jeden w opcji Zarządzaj folderami z muzyką.</string>
     <string name="mixes_blacklist_cleared">Wyczyszczono czarną listę Mixes</string>
+    <string name="alphabet_index_when_title_sorted">Pasek indeksu alfabetycznego</string>
+    <string name="alphabet_index_when_title_sorted_summary">Tylko przy sortowaniu według tytułu. Utwory są grupowane według pierwszej litery, więc tytuły z cyframi trafiają za Z.</string>
+    <string name="scroll_style_slider">Suwak</string>
+    <string name="scroll_style_index">Indeks</string>
 </resources>

@@ -547,4 +547,8 @@
     <string name="mixes_blacklist_excluded_by_parent">已被父文件夹排除</string>
     <string name="mixes_blacklist_no_folders">尚无音乐文件夹，请从“管理音乐文件夹”添加。</string>
     <string name="mixes_blacklist_cleared">已清除 Mixes 黑名单</string>
+    <string name="alphabet_index_when_title_sorted">字母索引栏</string>
+    <string name="alphabet_index_when_title_sorted_summary">仅在按标题排序时生效。歌曲会按首字母重新分组，数字开头的标题会排到 Z 之后。</string>
+    <string name="scroll_style_slider">滑块</string>
+    <string name="scroll_style_index">索引</string>
 </resources>
