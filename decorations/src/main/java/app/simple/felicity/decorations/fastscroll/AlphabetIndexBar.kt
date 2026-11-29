@@ -334,6 +334,9 @@ class AlphabetIndexBar @JvmOverloads constructor(
         applyBubbleColors(bubble)
         bubble.visibility = View.VISIBLE
         positionBubble(bubble, y)
+        // The first frame lands before the bubble has been laid out, so anchor it again once the
+        // parent has placed it; [positionBubble] measures against that placement.
+        bubble.post { if (bubble.visibility == View.VISIBLE) positionBubble(bubble, y) }
         bubble.animate().cancel()
         bubble.animate().alpha(1f).setDuration(90L).start()
     }
@@ -403,9 +406,15 @@ class AlphabetIndexBar @JvmOverloads constructor(
         val parentHeight = parentView.height
         if (parentHeight <= 0) return
         val bubbleHeight = bubble.height.takeIf { it > 0 } ?: bubbleSize
-        val limit = ((parentHeight - bubbleHeight) / 2f).coerceAtLeast(0f)
-        val y = (top + localY - bubbleRise) - parentHeight / 2f
-        bubble.translationY = y.coerceIn(-limit, limit)
+        val half = bubbleHeight / 2f
+        // Sit just above the finger, then keep the whole bubble inside the usable strip.
+        val wantedCenter = top + localY - bubbleRise
+        val minCenter = topInset + half
+        val maxCenter = (parentHeight - bottomInset - half).coerceAtLeast(minCenter)
+        val center = wantedCenter.coerceIn(minCenter, maxCenter)
+        // translationY is relative to the layout placement, which differs between a FrameLayout
+        // (gravity centres it) and a detail page's CoordinatorLayout (margins pin it to the top).
+        bubble.translationY = (center - half) - bubble.top
     }
 
     private fun hideBubble() {
