@@ -20,6 +20,7 @@ import app.simple.felicity.engine.managers.MediaPlaybackManager.pendingSeekPosit
 import app.simple.felicity.preferences.PlayerPreferences
 import app.simple.felicity.preferences.ShufflePreferences
 import app.simple.felicity.repository.constants.MediaConstants
+import app.simple.felicity.repository.database.instances.AudioDatabase
 import app.simple.felicity.repository.listeners.MediaStateListener
 import app.simple.felicity.repository.models.Audio
 import app.simple.felicity.repository.shuffle.Shuffle.smartShuffle
@@ -729,7 +730,7 @@ object MediaPlaybackManager {
 
                 val switchResult = withContext(Dispatchers.IO) {
                     PlaybackStateManager.switchToQueue(
-                            context, previousQueueId, queueId,
+                            AudioDatabase.getInstance(context), previousQueueId, queueId,
                             capturedPosition, capturedSeek
                     )
                 }

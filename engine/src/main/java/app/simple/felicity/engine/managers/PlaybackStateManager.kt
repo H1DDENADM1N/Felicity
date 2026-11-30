@@ -249,7 +249,7 @@ object PlaybackStateManager {
      * last-known playback position for that queue so the caller can seek to the
      * exact song and offset the user left off at.</p>
      *
-     * @param context         The application context.
+     * @param db              The open [AudioDatabase] instance.
      * @param currentQueueId  The queue ID we are switching FROM (captured before
      *                        the caller updates its in-memory state).
      * @param targetQueueId   The slot to switch to (0–4).
@@ -261,14 +261,12 @@ object PlaybackStateManager {
      *         position/seek for the target queue.
      */
     suspend fun switchToQueue(
-            context: Context,
+            db: AudioDatabase,
             currentQueueId: Int,
             targetQueueId: Int,
             currentPosition: Int = 0,
             currentSeek: Long = 0L
     ): QueueSwitchResult {
-        val db = AudioDatabase.getInstance(context)
-
         // Step 1: Archive the currently active queue into its saved slot,
         //         including the current playback position so we can resume
         //         exactly where we left off when switching back later.
