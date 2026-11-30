@@ -39,6 +39,24 @@ class ArtistCoverLoaderTest {
         )
     }
 
+    @Test
+    fun cacheKeyChangesWhenSavedArtworkTimestampChanges() {
+        val artist = artist(id = 1L, name = "Artist X", songPaths = listOf("content://song/1"))
+
+        assertNotEquals(
+                ArtistCoverLoader.createCacheKey(artist, lastModified = 0L),
+                ArtistCoverLoader.createCacheKey(artist, lastModified = 42L)
+        )
+    }
+
+    @Test
+    fun cacheKeyDiffersForArtistsSharingTheSameName() {
+        assertNotEquals(
+                ArtistCoverLoader.createCacheKey(artist(id = 1L, name = "Same Name", songPaths = emptyList()), lastModified = 0L),
+                ArtistCoverLoader.createCacheKey(artist(id = 2L, name = "Same Name", songPaths = emptyList()), lastModified = 0L)
+        )
+    }
+
     private fun artist(id: Long, name: String, songPaths: List<String>): Artist {
         return Artist(
                 id = id,
