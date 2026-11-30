@@ -378,6 +378,26 @@ abstract class AudioDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Every registered schema migration, oldest first. Exposed so tests can run the
+         * actual chain with [androidx.room.testing.MigrationTestHelper]; keep it in sync
+         * when bumping [AudioDatabase]'s version.
+         */
+        val MIGRATIONS = arrayOf(
+                MIGRATION_11_12,
+                MIGRATION_12_13,
+                MIGRATION_13_14,
+                MIGRATION_14_15,
+                MIGRATION_15_16,
+                MIGRATION_16_17,
+                MIGRATION_17_18,
+                MIGRATION_18_19,
+                MIGRATION_19_20,
+                MIGRATION_20_21,
+                MIGRATION_21_22,
+                MIGRATION_22_23
+        )
+
         fun getInstance(context: Context): AudioDatabase {
             return instance ?: synchronized(this) {
                 instance ?: buildDatabase(context.applicationContext).also {
@@ -418,19 +438,7 @@ abstract class AudioDatabase : RoomDatabase() {
         private fun buildDatabase(context: Context): AudioDatabase {
             expandCursorWindowSize()
             return Room.databaseBuilder(context, AudioDatabase::class.java, DB_NAME)
-                .addMigrations(
-                        MIGRATION_11_12,
-                        MIGRATION_12_13,
-                        MIGRATION_13_14,
-                        MIGRATION_14_15,
-                        MIGRATION_15_16,
-                        MIGRATION_16_17,
-                        MIGRATION_17_18,
-                        MIGRATION_18_19,
-                        MIGRATION_19_20,
-                        MIGRATION_20_21,
-                        MIGRATION_21_22,
-                        MIGRATION_22_23)
+                .addMigrations(*MIGRATIONS)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
         }
