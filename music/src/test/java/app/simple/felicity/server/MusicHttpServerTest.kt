@@ -22,11 +22,12 @@ import java.net.URL
 @RunWith(RobolectricTestRunner::class)
 class MusicHttpServerTest {
 
+    private lateinit var context: android.content.Context
     private lateinit var server: MusicHttpServer
 
     @Before
     fun setUp() {
-        val context = RuntimeEnvironment.getApplication()
+        context = RuntimeEnvironment.getApplication()
         SharedPreferences.init(context)
         SharedPreferences.getSharedPreferences().edit().clear().commit()
 
@@ -70,9 +71,40 @@ class MusicHttpServerTest {
         assertEquals(404, get("/does-not-exist").first)
     }
 
-    private fun get(path: String): Pair<Int, String> {
+    @Test
+    fun `recorded play events raise the play count`() {
+        assertEquals(200, get("/api/songs").first)
+
+        assertEquals(200, request("POST", "/api/songs/1/played").first)
+        assertEquals(200, request("POST", "/api/songs/1/played").first)
+
+        val stat = kotlinx.coroutines.runBlocking {
+            AudioDatabase.getInstance(context).songStatDao().getStatByHash(53_000_001L)
+        }
+        assertEquals(2, stat!!.playCount)
+    }
+
+    @Test
+    fun `posting a play event for an unknown song returns 404`() {
+        assertEquals(404, request("POST", "/api/songs/999/played").first)
+    }
+
+    @Test
+    fun `unsupported POST paths return 405`() {
+        assertEquals(405, request("POST", "/api/albums").first)
+    }
+
+    @Test
+    fun `deleting an unknown song returns 404 without touching files`() {
+        assertEquals(404, request("DELETE", "/api/songs/999").first)
+    }
+
+    private fun get(path: String): Pair<Int, String> = request("GET", path)
+
+    private fun request(method: String, path: String): Pair<Int, String> {
         val connection = URL("http://127.0.0.1:${server.listeningPort}$path")
                 .openConnection() as HttpURLConnection
+        connection.requestMethod = method
         connection.connectTimeout = 5_000
         connection.readTimeout = 5_000
 
