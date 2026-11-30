@@ -33,6 +33,7 @@ jobs:
                     ./gradlew \
                       :shared:testDebugUnitTest \
                       :repository:testDebugUnitTest \
+                      :decorations:testDebugUnitTest \
                       :music:testFossDebugUnitTest \
                       --no-daemon --no-configuration-cache --stacktrace
             -   name: Upload test reports
