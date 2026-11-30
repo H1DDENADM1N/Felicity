@@ -34,6 +34,7 @@ jobs:
                       :shared:testDebugUnitTest \
                       :repository:testDebugUnitTest \
                       :decorations:testDebugUnitTest \
+                      :engine:testDebugUnitTest \
                       :music:testFossDebugUnitTest \
                       --no-daemon --no-configuration-cache --stacktrace
             -   name: Upload test reports
