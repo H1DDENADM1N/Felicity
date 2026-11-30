@@ -64,6 +64,14 @@ TEST_APK=music/build/outputs/apk/androidTest/foss/debug/music-foss-debug-android
 adb install -r -t -g "$APP_APK" >/dev/null
 adb install -r -t -g "$TEST_APK" >/dev/null
 
+# A previous crash leaves a saved crash timestamp in preferences; on next launch
+# CrashReporter launches CrashReporterActivity on top, which stops every activity
+# the tests try to launch (ActivityScenario then times out waiting for RESUMED).
+# Force-stop the app and drop the crash record so each run starts clean.
+adb shell am force-stop app.simple.felicity >/dev/null 2>&1 || true
+MSYS2_ARG_CONV_EXCL='*' adb shell run-as app.simple.felicity \
+    rm -f shared_prefs/Preferences.xml shared_prefs/Preferences.xml.bak >/dev/null 2>&1 || true
+
 # MSYS2_ARG_CONV_EXCL stops Git Bash from rewriting /sdcard paths; ignored elsewhere.
 OUTPUT="$(MSYS2_ARG_CONV_EXCL='*' adb shell am instrument -w -r \
     -e class "$CLASS" \

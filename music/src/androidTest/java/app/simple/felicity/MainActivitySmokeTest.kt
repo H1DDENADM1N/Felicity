@@ -1,5 +1,7 @@
 package app.simple.felicity
 
+import android.app.KeyguardManager
+import android.content.Context
 import android.os.SystemClock
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -8,15 +10,19 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import app.simple.felicity.activities.MainActivity
+import app.simple.felicity.extensions.fragments.BasePlayerFragment
+import app.simple.felicity.extensions.fragments.ScopedFragment
 import app.simple.felicity.manager.SharedPreferences
 import app.simple.felicity.preferences.UserInterfacePreferences
 import app.simple.felicity.ui.home.ArtFlowHome
 import app.simple.felicity.ui.home.Dashboard
 import app.simple.felicity.ui.home.SimpleHome
 import app.simple.felicity.ui.home.TiledHome
+import app.simple.felicity.ui.player.DefaultPlayer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,11 +43,19 @@ class MainActivitySmokeTest {
 
     @Before
     fun setUp() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+
         // A locked screen stops the activity under test and ActivityScenario then times
         // out waiting for RESUMED, so wake the device before every case.
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).wakeUp()
+        UiDevice.getInstance(instrumentation).wakeUp()
 
-        SharedPreferences.init(InstrumentationRegistry.getInstrumentation().targetContext)
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        check(!keyguard.isKeyguardLocked) {
+            "Device is locked; unlock it before running the device smoke suite."
+        }
+
+        SharedPreferences.init(context)
         originalHomeInterface = UserInterfacePreferences.getHomeInterface()
     }
 
@@ -103,6 +117,53 @@ class MainActivitySmokeTest {
 
             assertNotNull(waitForFragment(scenario))
         }
+    }
+
+    @Test
+    fun playerOpensOverHomeAndBackReturnsToHome() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertNotNull(waitForFragment(scenario))
+
+            scenario.onActivity { activity ->
+                activity.showHome()
+                activity.supportFragmentManager.executePendingTransactions()
+
+                val home = activity.supportFragmentManager
+                        .findFragmentById(R.id.fragment_container) as ScopedFragment
+                home.openFragment(DefaultPlayer.newInstance(), BasePlayerFragment.TAG)
+                activity.supportFragmentManager.executePendingTransactions()
+            }
+
+            scenario.onActivity { activity ->
+                val top = activity.supportFragmentManager.findFragmentById(R.id.fragment_container)
+                assertEquals(BasePlayerFragment.TAG, top?.tag)
+            }
+
+            scenario.onActivity { activity ->
+                activity.onBackPressedDispatcher.onBackPressed()
+            }
+
+            assertTrue(waitForTopTagNot(scenario, BasePlayerFragment.TAG))
+        }
+    }
+
+    private fun waitForTopTagNot(
+            scenario: ActivityScenario<MainActivity>,
+            tag: String,
+            timeoutMs: Long = 10_000
+    ): Boolean {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+
+        while (SystemClock.uptimeMillis() < deadline) {
+            var topTag: String? = null
+            scenario.onActivity { activity ->
+                topTag = activity.supportFragmentManager.findFragmentById(R.id.fragment_container)?.tag
+            }
+            if (topTag != null && topTag != tag) return true
+            Thread.sleep(100)
+        }
+
+        return false
     }
 
     private fun waitForFragment(
