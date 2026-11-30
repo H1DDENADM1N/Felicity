@@ -8,10 +8,11 @@
 # `adb shell am instrument` directly gives the real pass/fail result.
 #
 # Usage:
-#   ./run-smoke-tests.sh [--module music|shared] [test-class]
+#   ./run-smoke-tests.sh [--module music|shared] [test-class[,test-class]]
 #
 #   --module music  (default) builds and installs the app plus its androidTest
-#                   APK, then runs the launch-path smoke suite.
+#                   APK, then runs the launch-path smoke suite and the player
+#                   dismiss regression test (comma-separated classes).
 #   --module shared builds the shared module's self-instrumenting test APK and
 #                   runs it (default class: AlphabetIndexInstrumentedTest)
 #                   without touching the installed app.
@@ -40,7 +41,7 @@ done
 
 case "$MODULE" in
     music)
-        TEST_CLASS="${TEST_CLASS:-app.simple.felicity.MainActivitySmokeTest}"
+        TEST_CLASS="${TEST_CLASS:-app.simple.felicity.MainActivitySmokeTest,app.simple.felicity.PlayerDismissRegressionTest}"
         GRADLE_TASKS=(":music:assembleFossDebug" ":music:assembleFossDebugAndroidTest")
         APP_APK=music/build/outputs/apk/foss/debug/music-foss-debug.apk
         TEST_APK=music/build/outputs/apk/androidTest/foss/debug/music-foss-debug-androidTest.apk
