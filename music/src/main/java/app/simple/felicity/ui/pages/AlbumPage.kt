@@ -17,11 +17,13 @@ import app.simple.felicity.engine.managers.MediaPlaybackManager
 import app.simple.felicity.extensions.fragments.BasePageFragment
 import app.simple.felicity.repository.constants.BundleConstants
 import app.simple.felicity.repository.models.Album
+import app.simple.felicity.repository.repositories.PagePlaybackKeys
 import app.simple.felicity.utils.ParcelUtils.parcelable
 import app.simple.felicity.viewmodels.viewer.AlbumViewerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 import kotlinx.coroutines.launch
+import app.simple.felicity.preferences.PagePreferences
 
 @AndroidEntryPoint
 class AlbumPage : BasePageFragment() {
@@ -46,6 +48,8 @@ class AlbumPage : BasePageFragment() {
         get() = binding.recyclerView
 
     override val pageType: PageAdapter.PageType by lazy { PageAdapter.PageType.AlbumPage(album) }
+
+    override val pageKey: String by lazy { PagePlaybackKeys.of(PagePlaybackKeys.ALBUM, album.id) }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         binding = FragmentPageArtistBinding.inflate(inflater, container, false)
@@ -72,6 +76,9 @@ class AlbumPage : BasePageFragment() {
     override fun resortPageData() {
         albumViewerViewModel.resort()
     }
+
+    /** The bar only makes sense while this page's songs are ordered by name. */
+    override fun pageSongSortField(): Int = PagePreferences.getAlbumSort()
 
     override fun onMenuClicked(view: View) {
         viewLifecycleOwner.lifecycleScope.launch {

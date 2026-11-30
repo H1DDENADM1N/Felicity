@@ -481,4 +481,71 @@
     <string name="stack_media_controls_summary">Mediensteuerung mit Wellenform stapeln, um mehr vertikalen Platz zu schaffen.</string>
     <string name="timer_position">Timer-Position</string>
     <string name="waveform_menu">Wellenform-Menü</string>
+
+    <string name="status_bar_lyrics">Statusleisten-Liedtexte</string>
+    <string name="status_bar_lyrics_summary">Zeige die aktuelle Liedtextzeile in einem kleinen schwebenden Fenster über der Statusleiste an.</string>
+    <string name="status_bar_lyrics_enable_summary">Das Overlay wird beim Pausieren der Wiedergabe automatisch ausgeblendet.</string>
+    <string name="status_bar_lyrics_how_it_works">So funktioniert es</string>
+    <string name="status_bar_lyrics_note">Erfordert die Berechtigung „Über anderen Apps anzeigen“. Das Overlay erscheint nur während der Musikwiedergabe.</string>
+    <string name="status_bar_lyrics_permission">Overlay-Berechtigung</string>
+    <string name="status_bar_lyrics_permission_summary">Gewähre „Über anderen Apps anzeigen“, damit Felicity die schwebenden Liedtexte zeichnen kann.</string>
+    <string name="status_bar_lyrics_permission_missing">Gewähre die Overlay-Berechtigung, um Statusleisten-Liedtexte zu aktivieren.</string>
+    <string name="status_bar_lyrics_appearance">Darstellung</string>
+    <string name="status_bar_lyrics_position">Position</string>
+    <string name="status_bar_lyrics_width">Liedtextbreite</string>
+    <string name="status_bar_lyrics_width_summary">Breite des schwebenden Liedtextfensters (50–750 dp).</string>
+    <string name="status_bar_lyrics_text_size">Textgröße</string>
+    <string name="status_bar_lyrics_text_size_summary">Liedtextgröße in sp (8–32).</string>
+    <string name="status_bar_lyrics_text_color">Textfarbe</string>
+    <string name="status_bar_lyrics_text_color_summary">Farbe für die Haupt-Liedtextzeile.</string>
+    <string name="status_bar_lyrics_stroke">Textumrandung</string>
+    <string name="status_bar_lyrics_stroke_summary">Zeichnet eine dünne Umrandung um den Liedtext, damit er auf jeder Statusleiste lesbar bleibt.</string>
+    <string name="status_bar_lyrics_stroke_color">Umrandungsfarbe</string>
+    <string name="status_bar_lyrics_stroke_color_summary">Farbe der Umrandung um den Liedtext.</string>
+    <string name="status_bar_lyrics_stroke_width">Umrandungsstärke</string>
+    <string name="status_bar_lyrics_stroke_width_summary">Stärke der Liedtextumrandung in dp.</string>
+    <string name="status_bar_lyrics_alignment">Ausrichtung</string>
+    <string name="status_bar_lyrics_alignment_summary">Richtet den Liedtext innerhalb der festgelegten Breite links, zentriert oder rechts aus.</string>
+    <string name="status_bar_lyrics_hide_translation">Übersetzung ausblenden</string>
+    <string name="status_bar_lyrics_hide_translation_summary">Übersetzungen mit demselben Zeitstempel wie die Originalzeile werden nicht angezeigt.</string>
+    <string name="status_bar_lyrics_horizontal_position">Horizontale Position</string>
+    <string name="status_bar_lyrics_horizontal_position_summary">Position des schwebenden Fensters zwischen dem linken und rechten Bildschirmrand.</string>
+    <string name="status_bar_lyrics_vertical_position">Vertikale Position</string>
+    <string name="status_bar_lyrics_vertical_position_summary">0 setzt den Liedtext an den oberen Bildschirmrand, 2000 an den unteren. Größere Werte verschieben ihn weiter nach unten.</string>
+    <string name="status_bar_lyrics_position_top">Oben</string>
+    <string name="status_bar_lyrics_position_bottom">Unten</string>
+    <string name="status_bar_lyrics_hide_on_player">Auf Wiedergabebildschirm ausblenden</string>
+    <string name="status_bar_lyrics_hide_on_player_summary">Blendet die schwebenden Liedtexte aus, solange der vollständige Wiedergabebildschirm geöffnet ist.</string>
+    <string name="status_bar_lyrics_hide_on_lyrics">Bei Liedtextansicht ausblenden</string>
+    <string name="status_bar_lyrics_hide_on_lyrics_summary">Blendet die schwebenden Liedtexte aus, solange eine Liedtextansicht geöffnet ist.</string>
+    <string name="status_bar_lyrics_reset_position">Position zurücksetzen</string>
+    <string name="status_bar_lyrics_reset_position_summary">Stellt die Standardposition für horizontale und vertikale Ausrichtung wieder her.</string>
+    <string name="status_bar_lyrics_permission_granted">Overlay-Berechtigung gewährt</string>
+    <string name="status_bar_lyrics_position_reset">Position zurückgesetzt</string>
+    <string name="status_bar_lyrics_enabled">Statusleisten-Liedtexte aktiviert</string>
+
+    <string name="status_bar_lyrics_line_count">Liedtextzeilen</string>
+    <string name="status_bar_lyrics_line_count_summary">Maximale Zeilen für einen langen Liedtext (1 = einzelne scrollende Zeile, 2–4 = umbrochen). Nützlich für lange Hörbuch-Untertitel.</string>
+    <string name="status_bar_lyrics_brightness">Helligkeit</string>
+    <string name="status_bar_lyrics_opacity">Deckkraft</string>
+
+    <!-- Page playback progress -->
+    <string name="remember_playback_progress">Wiedergabefortschritt merken</string>
+    <string name="remember_playback_progress_summary">Fügt auf Album-, Interpreten-, Genre- und ähnlichen Seiten eine Schaltfläche „Fortsetzen“ zwischen „Abspielen“ und „Zufallswiedergabe“ hinzu und setzt beim zuletzt gehörten Titel an der letzten Stelle fort.</string>
+    <string name="continue_playback">Fortsetzen</string>
+    <string name="playback_progress_song_missing">Der zuletzt gespielte Titel ist nicht mehr in dieser Liste.</string>
+    <string name="playback_progress_none">Noch kein Wiedergabefortschritt – die Wiedergabe beginnt mit dem ersten Titel.</string>
+    <string name="mixes_blacklist">Mixes-Sperrliste</string>
+    <string name="mixes_blacklist_desc">Ordner, die von „Empfohlen", „Entdecken" und „Zufällige Auswahl" ausgeschlossen sind.</string>
+    <string name="mixes_blacklist_screen_summary">Lieder in den ausgewählten Ordnern erscheinen nie in den Mixes.</string>
+    <string name="mixes_blacklist_count">%1$d Ordner ausgeschlossen</string>
+    <string name="mixes_blacklist_none">Keine Ordner ausgeschlossen</string>
+    <string name="mixes_blacklist_clear_all">Alle löschen</string>
+    <string name="mixes_blacklist_excluded_by_parent">Bereits durch einen übergeordneten Ordner ausgeschlossen</string>
+    <string name="mixes_blacklist_no_folders">Noch keine Musikordner. Füge einen über „Musikordner verwalten" hinzu.</string>
+    <string name="mixes_blacklist_cleared">Mixes-Sperrliste gelöscht</string>
+    <string name="alphabet_index_when_title_sorted">Alphabetindexleiste</string>
+    <string name="alphabet_index_when_title_sorted_summary">Nur bei Sortierung nach Titel. Titel werden nach Anfangsbuchstaben gruppiert, Zifferntitel rutschen hinter Z.</string>
+    <string name="scroll_style_slider">Schieber</string>
+    <string name="scroll_style_index">Index</string>
 </resources>

@@ -41,7 +41,6 @@ import app.simple.felicity.preferences.AppearancePreferences
 import app.simple.felicity.preferences.BehaviourPreferences
 import app.simple.felicity.preferences.ConfigurationPreferences
 import app.simple.felicity.preferences.ShufflePreferences
-import app.simple.felicity.preferences.TrialPreferences
 import app.simple.felicity.repository.covers.AudioCover
 import app.simple.felicity.repository.database.instances.AudioDatabase
 import app.simple.felicity.repository.models.AlbumArtColors
@@ -61,7 +60,6 @@ import app.simple.felicity.theme.themes.dark.DarkTheme
 import app.simple.felicity.theme.themes.light.AlbumArtLight
 import app.simple.felicity.theme.themes.light.LightTheme
 import app.simple.felicity.theme.tools.MonetPalette
-import app.simple.felicity.utils.DateUtils.toDate
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.Dispatchers
@@ -123,12 +121,6 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
         applyPredictiveBackGesture()
         observeSongChangesForPalette()
 
-        if (TrialPreferences.isFirstLaunchDateSet().not()) { // Only set once, on the very first launch
-            val firstInstallTime = packageManager.getPackageInfo(packageName, 0).firstInstallTime
-            TrialPreferences.setFirstLaunchDate(firstInstallTime)
-            Log.d(TAG, "First install time set as trial start date: ${firstInstallTime.toDate()}")
-        }
-
         /**
          * Keeps the instance of current locale of the app
          */
@@ -172,12 +164,24 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
 
         val listener = Runnable {
             Log.d(TAG, "MediaController created successfully")
-            mediaController = controllerFuture?.get()
-            MediaPlaybackManager.setMediaController(mediaController!!)
+            // The future can complete while the activity is being torn down; get()
+            // may yield null or the controller may already be released. Never use !!.
+            val controller = try {
+                controllerFuture?.get()
+            } catch (e: Exception) {
+                Log.w(TAG, "MediaController future failed", e)
+                null
+            }
+            if (controller == null || isFinishing || isDestroyed) {
+                controller?.release()
+                return@Runnable
+            }
+            mediaController = controller
+            MediaPlaybackManager.setMediaController(controller)
 
             // Watch for a disconnection so we can restart the service the moment the
             // user tries to interact with the player again — no stale controller left behind.
-            mediaController?.addListener(serviceDisconnectListener)
+            controller.addListener(serviceDisconnectListener)
 
             restoreLastSongStateFromDatabase()
             generateAlbumArtPalette()
@@ -290,7 +294,8 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
                                 audios = lastSongs,
                                 position = restoredIndex,
                                 startPositionMs = playbackState.position.coerceAtLeast(0L),
-                                isRestore = true
+                                isRestore = true,
+                                originKey = playbackState.originPageKey.ifBlank { null }
                         )
                         Log.d(TAG, "Playback state restored successfully (shuffle=${playbackState.shuffle}, queue=${playbackState.activeQueueId})")
                         onStateReady()
@@ -719,9 +724,9 @@ open class BaseActivity : AppCompatActivity(), SharedPreferences.OnSharedPrefere
                     MediaPlaybackManager.clearMediaController()
                     it.release()
                 }
-                MediaController.releaseFuture(controllerFuture!!)
-            } catch (e: NullPointerException) {
-                e.printStackTrace()
+                controllerFuture?.let { MediaController.releaseFuture(it) }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Failed to release MediaController future", e)
             }
         }
     }

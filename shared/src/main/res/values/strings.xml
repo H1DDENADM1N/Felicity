@@ -227,6 +227,15 @@
     <string name="skip_hidden_files_summary">Exclude dot-prefixed audio files (e.g. .song.mp3) from the library scan.</string>
     <string name="skip_hidden_folders">Skip Hidden Folders</string>
     <string name="skip_hidden_folders_summary">Exclude dot-prefixed directories (e.g. .music/) and their contents from the library scan.</string>
+    <string name="mixes_blacklist">Mixes Blacklist</string>
+    <string name="mixes_blacklist_desc">Folders excluded from Recommended, Discover and Random Picks.</string>
+    <string name="mixes_blacklist_screen_summary">Songs in the folders you select will never appear in the mixes.</string>
+    <string name="mixes_blacklist_count">%1$d folders excluded</string>
+    <string name="mixes_blacklist_none">No folders excluded</string>
+    <string name="mixes_blacklist_clear_all">Clear all</string>
+    <string name="mixes_blacklist_excluded_by_parent">Already excluded by a parent folder</string>
+    <string name="mixes_blacklist_no_folders">No music folders yet. Add one from Manage Music Folders.</string>
+    <string name="mixes_blacklist_cleared">Mixes blacklist cleared</string>
     <string name="paste_lyrics_here">Paste Lyrics Here</string>
     <string name="save">Save</string>
     <string name="volume">Volume</string>
@@ -317,6 +326,8 @@
     <string name="treble">Treble</string>
     <string name="keep_mini_player_visible">Keep MiniPlayer Visible</string>
     <string name="keep_mini_player_visible_summary">Stops hiding Mini Player on scrolling and keeps it always visible.</string>
+    <string name="miniplayer_on_lyrics">Mini Player on Lyrics Screen</string>
+    <string name="miniplayer_on_lyrics_summary">Keeps the floating mini player visible while the full lyrics screen is open, so playback controls are always one tap away.</string>
     <string name="activity">Activity</string>
     <string name="files">Files</string>
     <string name="style">Style</string>
@@ -550,6 +561,10 @@
     <string name="show_forward_rewind_buttons">Show Forward/Rewind Buttons</string>
     <string name="show_forward_rewind_buttons_summary">Show forward and rewind buttons on the player screen.</string>
     <string name="pages">Pages</string>
+    <string name="alphabet_index_when_title_sorted">Alphabet Index Bar</string>
+    <string name="alphabet_index_when_title_sorted_summary">Only when sorted by title. Songs are re-grouped by initial letter, so numbered titles move after Z.</string>
+    <string name="scroll_style_slider">Slider</string>
+    <string name="scroll_style_index">Index</string>
     <string name="show_songs_first">Show Songs First</string>
     <string name="show_songs_first_summary">Show the song list before the album, artist, and genre sections on detail pages.</string>
     <string name="timer_position">Timer Position</string>
@@ -591,6 +606,61 @@
     <string name="crossfade_manual_skips_summary">Apply crossfade when manually skipping to next or previous tracks.</string>
     <string name="crossfade_duration">Crossfade Duration</string>
     <string name="crossfade_duration_summary">Duration to fade between tracks during playback transitions.</string>
+
+    <string name="status_bar_lyrics">Status Bar Lyrics</string>
+    <string name="status_bar_lyrics_summary">Show the current lyric line in a small floating window over the status bar.</string>
+    <string name="status_bar_lyrics_enable_summary">The overlay hides automatically while playback is paused.</string>
+    <string name="status_bar_lyrics_how_it_works">How it works</string>
+    <string name="status_bar_lyrics_note">Requires the "Display over other apps" permission. The overlay only appears while music is playing.</string>
+    <string name="status_bar_lyrics_permission">Overlay Permission</string>
+    <string name="status_bar_lyrics_permission_summary">Grant "Display over other apps" so Felicity can draw the floating lyrics.</string>
+    <string name="status_bar_lyrics_permission_missing">Grant the overlay permission to enable status bar lyrics.</string>
+    <string name="status_bar_lyrics_appearance">Appearance</string>
+    <string name="status_bar_lyrics_position">Position</string>
+    <string name="status_bar_lyrics_width">Lyrics Width</string>
+    <string name="status_bar_lyrics_width_summary">Width of the floating lyrics box (50–750 dp).</string>
+    <string name="status_bar_lyrics_text_size">Text Size</string>
+    <string name="status_bar_lyrics_text_size_summary">Lyric size in sp (8–32).</string>
+    <string name="status_bar_lyrics_text_color">Text Color</string>
+    <string name="status_bar_lyrics_text_color_summary">Colour used for the main lyric line.</string>
+    <string name="status_bar_lyrics_stroke">Text Outline</string>
+    <string name="status_bar_lyrics_stroke_summary">Draws a thin outline around the lyrics so they stay readable on any status bar.</string>
+    <string name="status_bar_lyrics_stroke_color">Outline Colour</string>
+    <string name="status_bar_lyrics_stroke_color_summary">Colour of the outline drawn around the lyrics.</string>
+    <string name="status_bar_lyrics_stroke_width">Outline Thickness</string>
+    <string name="status_bar_lyrics_stroke_width_summary">Thickness of the lyric outline, in dp.</string>
+    <string name="status_bar_lyrics_alignment">Alignment</string>
+    <string name="status_bar_lyrics_alignment_summary">Align the lyric to the left, centre or right inside the configured width.</string>
+    <string name="status_bar_lyrics_hide_translation">Hide Translation</string>
+    <string name="status_bar_lyrics_hide_translation_summary">Translations that share a timestamp with the original line are not shown.</string>
+    <string name="status_bar_lyrics_horizontal_position">Horizontal Position</string>
+    <string name="status_bar_lyrics_horizontal_position_summary">Where the floating box sits between the left and right edges.</string>
+    <string name="status_bar_lyrics_vertical_position">Vertical Position</string>
+    <string name="status_bar_lyrics_hide_on_player">Hide on Player Screen</string>
+    <string name="status_bar_lyrics_hide_on_player_summary">Hides the floating lyrics while the full player screen is open.</string>
+    <string name="status_bar_lyrics_hide_on_lyrics">Hide on Lyrics Screen</string>
+    <string name="status_bar_lyrics_hide_on_lyrics_summary">Hides the floating lyrics while a lyrics screen is open.</string>
+    <string name="status_bar_lyrics_reset_position">Reset Position</string>
+    <string name="status_bar_lyrics_reset_position_summary">Restores the default horizontal and vertical position.</string>
+    <string name="status_bar_lyrics_permission_granted">Overlay permission granted</string>
+    <string name="status_bar_lyrics_position_reset">Position reset</string>
+    <string name="status_bar_lyrics_enabled">Status bar lyrics enabled</string>
+    <string name="status_bar_lyrics_vertical_position_summary">0 places the lyric at the top of the screen, 2000 places it at the bottom. Larger values move it further down.</string>
+    <string name="status_bar_lyrics_position_top">Top</string>
+    <string name="status_bar_lyrics_position_bottom">Bottom</string>
+
+    <string name="status_bar_lyrics_line_count">Lyric Lines</string>
+    <string name="status_bar_lyrics_line_count_summary">Maximum lines used to wrap a long lyric (1 = single scrolling line, 2-4 = wrapped). Useful for long audiobook subtitles.</string>
+    <string name="status_bar_lyrics_brightness">Brightness</string>
+    <string name="status_bar_lyrics_opacity">Opacity</string>
+
     <string name="felicity_inure_bundle">Felicity &amp; Inure Bundle</string>
     <string name="felicity_inure_bundle_summary">Get 20% discount on purchasing Felicity &amp; Inure together.</string>
+
+    <!-- Page playback progress -->
+    <string name="remember_playback_progress">Remember Playback Progress</string>
+    <string name="remember_playback_progress_summary">Adds a resume button between Play and Shuffle on album, artist, genre and similar pages, picking up the last song where you left it.</string>
+    <string name="continue_playback">Resume</string>
+    <string name="playback_progress_song_missing">The last played song is no longer in this list.</string>
+    <string name="playback_progress_none">No playback progress yet — starting from the first song.</string>
 </resources>

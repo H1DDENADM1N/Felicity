@@ -20,6 +20,7 @@ import androidx.core.app.ShareCompat
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import app.simple.felicity.R
@@ -51,7 +52,6 @@ import app.simple.felicity.managers.LyricsManager
 import app.simple.felicity.preferences.AudioPreferences
 import app.simple.felicity.preferences.LibraryPreferences
 import app.simple.felicity.preferences.ShufflePreferences
-import app.simple.felicity.preferences.TrialPreferences
 import app.simple.felicity.preferences.UserInterfacePreferences
 import app.simple.felicity.repository.constants.MediaConstants
 import app.simple.felicity.repository.database.instances.AudioDatabase
@@ -62,6 +62,7 @@ import app.simple.felicity.repository.repositories.LrcRepository
 import app.simple.felicity.repository.services.AudioDatabaseService
 import app.simple.felicity.repository.utils.AudioUtils.getProperArtists
 import app.simple.felicity.repository.utils.AudioUtils.getProperTitle
+import app.simple.felicity.statusbar.StatusBarLyricsService
 import app.simple.felicity.shared.utils.ConditionUtils.invert
 import app.simple.felicity.shared.utils.ConditionUtils.isNotNull
 import app.simple.felicity.shared.utils.ConditionUtils.isNull
@@ -71,7 +72,6 @@ import app.simple.felicity.ui.home.Dashboard
 import app.simple.felicity.ui.home.SimpleHome
 import app.simple.felicity.ui.home.TiledHome
 import app.simple.felicity.ui.launcher.Setup
-import app.simple.felicity.ui.launcher.TrialExpired
 import app.simple.felicity.ui.panels.Equalizer
 import app.simple.felicity.ui.panels.Selections
 import app.simple.felicity.ui.player.CarouselPlayer
@@ -116,6 +116,10 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Bring the floating status bar lyrics back after a process restart. The
+        // service checks the preference and overlay permission itself.
+        StatusBarLyricsService.startIfEnabled(this)
+
         applyMiniPlayerResponsiveLayout(UserInterfacePreferences.getMiniplayerWidth())
 
         binding.miniPlayer.callbacks = object : MiniPlayer.Callbacks {
@@ -146,6 +150,20 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
             override fun onItemClick(position: Int) {
                 val topFragment = supportFragmentManager.fragments.lastOrNull() as? ScopedFragment
                 if (topFragment.isNotNull()) {
+                    // Already looking at a player — there is nothing to navigate to.
+                    if (topFragment is BasePlayerFragment) return
+
+                    // A player is very often already sitting in the back stack: the user
+                    // opened the lyrics panel, the queue, the equalizer… from it. Walking
+                    // back to that instance restores the exact player they came from.
+                    // Pushing a fresh player instead would stack a second one on top, and
+                    // then Back would keep bouncing between the same two screens forever.
+                    val playerEntry = findPlayerBackStackEntry()
+                    if (playerEntry != null) {
+                        supportFragmentManager.popBackStack(playerEntry.id, 0)
+                        return
+                    }
+
                     val player = openPlayerForCurrentPreference()
                     topFragment?.openFragment(player, BasePlayerFragment.TAG)
                 }
@@ -375,14 +393,8 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
                     .replace(R.id.fragment_container, Setup.newInstance(), Setup.TAG)
                     .commit()
             }
-            TrialPreferences.isTrialExpired() -> {
-                // Trial has expired — show the paywall screen instead of home
-                supportFragmentManager.beginTransaction()
-                    .replace(R.id.fragment_container, TrialExpired.newInstance(), TrialExpired.TAG)
-                    .commit()
-            }
             else -> {
-                // All permissions granted and trial is still active, go directly to home
+                // Unrestricted build — no trial wall, no licence check: go straight home.
                 showHome()
             }
         }
@@ -400,6 +412,27 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
             UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL -> CarouselPlayer.newInstance()
             else -> DefaultPlayer.newInstance()
         }
+    }
+
+    /**
+     * Returns the newest back-stack entry created by a player screen, or null when the
+     * current screen was reached without passing through the player (for example when
+     * the lyrics panel was opened straight from the home screen).
+     *
+     * Every player variant is committed with [BasePlayerFragment.TAG] as both the
+     * fragment tag and the back-stack name, so a single name check identifies them.
+     * When an entry exists we pop back to it — reusing the player instance the user
+     * came from instead of piling a second player on top of the back stack.
+     */
+    private fun findPlayerBackStackEntry(): FragmentManager.BackStackEntry? {
+        val fragmentManager = supportFragmentManager
+        for (index in fragmentManager.backStackEntryCount - 1 downTo 0) {
+            val entry = fragmentManager.getBackStackEntryAt(index)
+            if (entry.name == BasePlayerFragment.TAG) {
+                return entry
+            }
+        }
+        return null
     }
 
     fun showHome() {
@@ -675,9 +708,6 @@ class MainActivity : BaseActivity(), MiniPlayerCallbacks {
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         super.onSharedPreferenceChanged(sharedPreferences, key)
         when (key) {
-            TrialPreferences.HAS_LICENSE_KEY -> {
-
-            }
             AudioPreferences.IS_USB_DAC -> {
                 // If the user toggled the USB DAC preference, we need to re-check for a DAC
                 // and re-initialize the audio output path accordingly.

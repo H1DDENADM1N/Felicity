@@ -3,9 +3,18 @@ package app.simple.felicity.preferences
 import android.annotation.SuppressLint
 import androidx.core.content.edit
 import app.simple.felicity.manager.SharedPreferences
-import app.simple.felicity.shared.utils.CalendarUtils
-import java.util.Date
+import app.simple.felicity.preferences.TrialPreferences.MAX_GRACE_LAUNCHES
 
+/**
+ * Trial / licensing gatekeeper.
+ *
+ * <p><b>Unrestricted build:</b> this branch ships Felicity as a fully unlocked player.
+ * There is no trial countdown, no grace-launch limit and no store or licence-key
+ * activation. Every public query below therefore resolves to "unlocked", while the
+ * API surface is kept identical so the rest of the app compiles and behaves normally.
+ * The persistence helpers are retained only for data compatibility with earlier
+ * installs and are no longer consulted for gating.</p>
+ */
 object TrialPreferences {
 
     private const val MAX_TRIAL_DAYS = 0xE
@@ -25,7 +34,7 @@ object TrialPreferences {
     // ---------------------------------------------------------------------------------------------------------- //
 
     fun setFirstLaunchDate(date: Long) {
-        SharedPreferences.getEncryptedSharedPreferences().edit(commit = true) { putLong(FIRST_LAUNCH, date) }
+        SharedPreferences.getEncryptedSharedPreferences().edit { putLong(FIRST_LAUNCH, date) }
     }
 
     fun getFirstLaunchDate(): Long {
@@ -39,12 +48,9 @@ object TrialPreferences {
     // ---------------------------------------------------------------------------------------------------------- //
 
     fun getDaysLeft(): Int {
-        return kotlin.runCatching {
-            MAX_TRIAL_DAYS - CalendarUtils.getDaysBetweenTwoDates(Date(getFirstLaunchDate()), CalendarUtils.getToday())
-                .coerceAtLeast(0).coerceAtMost(MAX_TRIAL_DAYS)
-        }.getOrElse {
-            -1
-        }
+        // No countdown in the unrestricted build — report the full period so any
+        // leftover UI that still reads this value shows a consistent, unlocked state.
+        return MAX_TRIAL_DAYS
     }
 
     fun getMaxDays(): Int {
@@ -59,21 +65,20 @@ object TrialPreferences {
     }
 
     fun isAppFullVersionEnabled(): Boolean {
-        return SharedPreferences.getEncryptedSharedPreferences().getBoolean(IS_FULL_VERSION_ENABLED, false) ||
-                CalendarUtils.getDaysBetweenTwoDates(Date(getFirstLaunchDate()), CalendarUtils.getToday()) <= MAX_TRIAL_DAYS
+        // Unrestricted build: the full feature set is always available.
+        return true
     }
 
     fun isWithinTrialPeriod(): Boolean {
-        return CalendarUtils.getDaysBetweenTwoDates(Date(getFirstLaunchDate()), CalendarUtils.getToday()) <= MAX_TRIAL_DAYS
+        return true
     }
 
     fun isTrialWithoutFull(): Boolean {
-        return CalendarUtils.getDaysBetweenTwoDates(Date(getFirstLaunchDate()), CalendarUtils.getToday()) <= MAX_TRIAL_DAYS
-                && !isAppFullVersionEnabled()
+        return false
     }
 
     fun isFullVersion(): Boolean {
-        return SharedPreferences.getEncryptedSharedPreferences().getBoolean(IS_FULL_VERSION_ENABLED, false)
+        return true
     }
 
     // ---------------------------------------------------------------------------------------------------------- //
@@ -82,7 +87,7 @@ object TrialPreferences {
      * Returns the total number of app launches consumed during the post-trial grace period.
      * The value is persisted in encrypted shared preferences so it survives app restarts.
      *
-     * @return Number of grace launches used so far, defaults to 0 on a fresh installation.
+     * @return Number of grace launches used so far, defaults to 0 on a fresh install.
      */
     fun getGraceLaunchesUsed(): Int {
         return SharedPreferences.getEncryptedSharedPreferences().getInt(GRACE_LAUNCHES_USED, 0)
@@ -94,7 +99,7 @@ object TrialPreferences {
      * @param count The new counter value to persist.
      */
     fun setGraceLaunchesUsed(count: Int) {
-        SharedPreferences.getEncryptedSharedPreferences().edit(commit = true) { putInt(GRACE_LAUNCHES_USED, count) }
+        SharedPreferences.getEncryptedSharedPreferences().edit { putInt(GRACE_LAUNCHES_USED, count) }
     }
 
     /**
@@ -115,27 +120,27 @@ object TrialPreferences {
      * @return `true` if trial is expired and grace launches used is less than [MAX_GRACE_LAUNCHES].
      */
     fun isGracePeriodActive(): Boolean {
-        return !isAppFullVersionEnabled() && !isWithinTrialPeriod() && getGraceLaunchesUsed() < MAX_GRACE_LAUNCHES
+        return false
     }
 
     /**
      * Returns `true` when both the trial period and all grace launches have been exhausted,
      * leaving the user with no remaining free launches.
      *
-     * @return `true` if trial is expired and grace launches used has reached [MAX_GRACE_LAUNCHES].
+     * @return Always `false` in the unrestricted build.
      */
     fun isGracePeriodExpired(): Boolean {
-        return !isAppFullVersionEnabled() && !isWithinTrialPeriod() && getGraceLaunchesUsed() >= MAX_GRACE_LAUNCHES
+        return false
     }
 
     /**
      * Convenience check combining trial period expiry and full-version status.
      * Returns `true` whenever the user should be prompted to purchase the app.
      *
-     * @return `true` if the app is not a full version and the trial has expired.
+     * @return Always `false` in the unrestricted build — nothing is ever locked.
      */
     fun isTrialExpired(): Boolean {
-        return !isAppFullVersionEnabled()
+        return false
     }
 
     // ---------------------------------------------------------------------------------------------------------- //
@@ -149,7 +154,7 @@ object TrialPreferences {
     // ---------------------------------------------------------------------------------------------------------- //
 
     fun setHasLicenceKey(hasLicence: Boolean) {
-        SharedPreferences.getEncryptedSharedPreferences().edit(commit = true) { putBoolean(HAS_LICENSE_KEY, hasLicence) }
+        SharedPreferences.getEncryptedSharedPreferences().edit { putBoolean(HAS_LICENSE_KEY, hasLicence) }
     }
 
     fun hasLicenceKey(): Boolean {
