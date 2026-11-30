@@ -47,6 +47,15 @@ class AudioScannerTest {
     }
 
     @Test
+    fun `audiobook extensions are recognized`() {
+        val root = tempFolder.newFolder("audiobooks")
+        write(root, "book.m4b")
+        write(root, "part.m4a")
+
+        assertEquals(setOf("book.m4b", "part.m4a"), scanner.getAudioFiles(root).map { it.name }.toSet())
+    }
+
+    @Test
     fun `hidden files are skipped when the preference is on`() {
         LibraryPreferences.setSkipHiddenFiles(true)
         LibraryPreferences.setSkipHiddenFolders(false)
