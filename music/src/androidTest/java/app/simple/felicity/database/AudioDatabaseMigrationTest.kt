@@ -45,7 +45,7 @@ class AudioDatabaseMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(databaseName, 23, true, *AudioDatabase.MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(databaseName, 24, true, *AudioDatabase.MIGRATIONS)
         try {
             db.query("SELECT title FROM audio WHERE hash = 9001").use { cursor ->
                 assertTrue(cursor.moveToFirst())
