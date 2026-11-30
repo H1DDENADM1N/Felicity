@@ -1,0 +1,107 @@
+package app.simple.felicity
+
+import android.os.SystemClock
+import androidx.fragment.app.Fragment
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.simple.felicity.activities.MainActivity
+import app.simple.felicity.manager.SharedPreferences
+import app.simple.felicity.preferences.UserInterfacePreferences
+import app.simple.felicity.ui.home.ArtFlowHome
+import app.simple.felicity.ui.home.Dashboard
+import app.simple.felicity.ui.home.SimpleHome
+import app.simple.felicity.ui.home.TiledHome
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Device-side smoke tests for the launch path. They intentionally avoid asserting on
+ * library contents or playback state so they stay stable on any device; what they pin is
+ * that the activity boots, that the home preference maps to the right fragment, and that
+ * a configuration change does not leave the container empty.
+ *
+ * Run against a connected device with `./run-smoke-tests.sh` (drives adb directly;
+ * Gradle's connectedAndroidTest misreports these runs as failures on AGP 9.4.1).
+ */
+@RunWith(AndroidJUnit4::class)
+class MainActivitySmokeTest {
+
+    private var originalHomeInterface = -1
+
+    @Before
+    fun setUp() {
+        SharedPreferences.init(InstrumentationRegistry.getInstrumentation().targetContext)
+        originalHomeInterface = UserInterfacePreferences.getHomeInterface()
+    }
+
+    @After
+    fun tearDown() {
+        UserInterfacePreferences.setHomeInterface(originalHomeInterface)
+    }
+
+    @Test
+    fun launchesWithAFragmentInTheContainer() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertNotNull(waitForFragment(scenario))
+        }
+    }
+
+    @Test
+    fun showHomeMapsEachHomeInterfaceToItsFragment() {
+        val expected = linkedMapOf(
+                UserInterfacePreferences.HOME_INTERFACE_DASHBOARD to Dashboard.TAG,
+                UserInterfacePreferences.HOME_INTERFACE_TILED to TiledHome.TAG,
+                UserInterfacePreferences.HOME_INTERFACE_ARTFLOW to ArtFlowHome.TAG,
+                UserInterfacePreferences.HOME_INTERFACE_SIMPLE to SimpleHome.TAG
+        )
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            for ((homeInterface, tag) in expected) {
+                UserInterfacePreferences.setHomeInterface(homeInterface)
+
+                scenario.onActivity { activity ->
+                    activity.showHome()
+                    activity.supportFragmentManager.executePendingTransactions()
+
+                    val current = activity.supportFragmentManager
+                            .findFragmentById(R.id.fragment_container)
+                    assertEquals(tag, current?.tag)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun recreateKeepsTheContainerPopulated() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertNotNull(waitForFragment(scenario))
+
+            scenario.recreate()
+
+            assertNotNull(waitForFragment(scenario))
+        }
+    }
+
+    private fun waitForFragment(
+            scenario: ActivityScenario<MainActivity>,
+            timeoutMs: Long = 10_000
+    ): Fragment? {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        var fragment: Fragment? = null
+
+        while (SystemClock.uptimeMillis() < deadline) {
+            scenario.onActivity { activity ->
+                fragment = activity.supportFragmentManager.findFragmentById(R.id.fragment_container)
+            }
+            if (fragment != null) return fragment
+            Thread.sleep(100)
+        }
+
+        return fragment
+    }
+}
