@@ -31,6 +31,23 @@ if ! adb get-state >/dev/null 2>&1; then
     exit 1
 fi
 
+# A locked screen stops the activity under test and ActivityScenario then times out
+# waiting for RESUMED, which is how this suite silently failed when the device locked
+# mid-run. Wake it and keep the screen on; restore the timeout on exit.
+ORIGINAL_TIMEOUT="$(adb shell settings get system screen_off_timeout | tr -d '\r')"
+restore_screen() {
+    if echo "$ORIGINAL_TIMEOUT" | grep -qE '^[0-9]+$'; then
+        adb shell settings put system screen_off_timeout "$ORIGINAL_TIMEOUT" >/dev/null 2>&1 || true
+    fi
+    adb shell svc power stayon false >/dev/null 2>&1 || true
+}
+trap restore_screen EXIT
+
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell svc power stayon true >/dev/null 2>&1 || true
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1 || true
+
 ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 case "$ABI" in
     arm64-v8a) INIT_SCRIPT=.github/init-scripts/abi-arm64-v8a.gradle ;;

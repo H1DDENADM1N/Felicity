@@ -2,9 +2,11 @@ package app.simple.felicity
 
 import android.os.SystemClock
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import app.simple.felicity.activities.MainActivity
 import app.simple.felicity.manager.SharedPreferences
 import app.simple.felicity.preferences.UserInterfacePreferences
@@ -35,6 +37,10 @@ class MainActivitySmokeTest {
 
     @Before
     fun setUp() {
+        // A locked screen stops the activity under test and ActivityScenario then times
+        // out waiting for RESUMED, so wake the device before every case.
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).wakeUp()
+
         SharedPreferences.init(InstrumentationRegistry.getInstrumentation().targetContext)
         originalHomeInterface = UserInterfacePreferences.getHomeInterface()
     }
@@ -82,6 +88,18 @@ class MainActivitySmokeTest {
             assertNotNull(waitForFragment(scenario))
 
             scenario.recreate()
+
+            assertNotNull(waitForFragment(scenario))
+        }
+    }
+
+    @Test
+    fun backgroundAndForegroundKeepTheHomeFragment() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertNotNull(waitForFragment(scenario))
+
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
 
             assertNotNull(waitForFragment(scenario))
         }
