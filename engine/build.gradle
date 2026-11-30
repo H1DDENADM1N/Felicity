@@ -44,6 +44,10 @@ dependencies {
     implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.11.0'
 
+    // PlaybackStateManager tests load MediaPlaybackManager, whose object scope needs
+    // a real Main dispatcher (provided by Robolectric's main looper).
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+
     implementation "com.google.dagger:hilt-android:2.60.1"
     ksp "com.google.dagger:hilt-android-compiler:2.60.1"
 }
