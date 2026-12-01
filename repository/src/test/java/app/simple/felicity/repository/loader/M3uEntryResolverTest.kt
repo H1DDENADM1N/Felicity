@@ -1,0 +1,115 @@
+package app.simple.felicity.repository.loader
+
+import android.net.Uri
+import app.simple.felicity.repository.models.Audio
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Pins the three M3U entry-matching strategies plus the path normalization that runs
+ * in front of them. An entry that matches nothing must return null — the loader turns
+ * that into "skip the line" (upstream #205), never into a placeholder row.
+ */
+@RunWith(RobolectricTestRunner::class)
+class M3uEntryResolverTest {
+
+    private val playlists = "primary:Music/Playlists"
+
+    private val index = M3uTrackIndex.build(listOf(
+            audio(hash = 11, documentId = "primary:Music/Playlists/next-door.mp3"),
+            audio(hash = 12, documentId = "primary:Music/Playlists/Rock/hard.mp3"),
+            audio(hash = 13, documentId = "primary:Music/Elsewhere/moved.mp3"),
+            audio(hash = 14, documentId = "primary:Music/Playlists/Upper.MP3")
+    ))
+
+    @Test
+    fun `same directory entry wins over the same filename elsewhere`() {
+        val resolved = index.resolve("next-door.mp3", playlists)
+
+        assertEquals(11L, resolved?.hash)
+    }
+
+    @Test
+    fun `filename match ignores case`() {
+        assertEquals(14L, index.resolve("upper.mp3", playlists)?.hash)
+        assertEquals(14L, index.resolve("UPPER.MP3", playlists)?.hash)
+    }
+
+    @Test
+    fun `relative sub folder is resolved against the m3u parent`() {
+        assertEquals(12L, index.resolve("Rock/hard.mp3", playlists)?.hash)
+    }
+
+    @Test
+    fun `windows backslashes are normalized before matching`() {
+        assertEquals(12L, index.resolve("Rock\\hard.mp3", playlists)?.hash)
+    }
+
+    @Test
+    fun `entry from another folder falls back to a filename match anywhere`() {
+        assertEquals(13L, index.resolve("Elsewhere/moved.mp3", playlists)?.hash)
+    }
+
+    @Test
+    fun `absolute path from another device only uses the filename`() {
+        assertEquals(13L, index.resolve("/storage/emulated/0/Music/Elsewhere/moved.mp3", playlists)?.hash)
+    }
+
+    @Test
+    fun `unknown entry resolves to null instead of a placeholder`() {
+        assertNull(index.resolve("deleted.mp3", playlists))
+    }
+
+    @Test
+    fun `entry without a filename resolves to null`() {
+        assertNull(index.resolve("", playlists))
+        assertNull(index.resolve("Rock/", playlists))
+    }
+
+    @Test
+    fun `resolution still works without a parent document id`() {
+        assertEquals(13L, index.resolve("moved.mp3", null)?.hash)
+        // The same-directory strategy is the only one that needs the parent, and it is
+        // skipped here, so a neighbour track still resolves through the filename fallback.
+        assertEquals(11L, index.resolve("next-door.mp3", null)?.hash)
+    }
+
+    @Test
+    fun `rows without a saf document id never enter the index`() {
+        val mixed = M3uTrackIndex.build(listOf(
+                audio(hash = 21, documentId = "primary:Music/Playlists/real.mp3"),
+                Audio().apply {
+                    hash = 22
+                    name = "loose.mp3"
+                    uri = "content://media/external/audio/media/22"
+                }
+        ))
+
+        assertEquals(1, mixed.directoryCount)
+        assertEquals(21L, mixed.resolve("real.mp3", playlists)?.hash)
+        assertNull(mixed.resolve("loose.mp3", playlists))
+    }
+
+    @Test
+    fun `saf document id is extracted only from document uris`() {
+        assertEquals("primary:Music/Playlists/mix.m3u", safDocumentId(safUri("primary:Music/Playlists/mix.m3u")))
+        assertNull(safDocumentId("content://media/external/audio/media/7"))
+        assertNull(safDocumentId(null))
+        assertNull(safDocumentId(""))
+    }
+
+    private fun safUri(documentId: String): String =
+            "content://com.android.externalstorage.documents/document/" + Uri.encode(documentId)
+
+    private fun audio(hash: Long, documentId: String) = Audio().apply {
+        this.hash = hash
+        name = documentId.substringAfterLast('/')
+        title = name
+        uri = safUri(documentId)
+        duration = 180_000L
+        size = 5_000_000L
+    }
+}

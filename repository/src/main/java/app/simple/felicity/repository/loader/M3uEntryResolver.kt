@@ -1,0 +1,109 @@
+package app.simple.felicity.repository.loader
+
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.core.net.toUri
+import app.simple.felicity.repository.models.Audio
+
+/**
+ * Extracts the SAF document ID from a content URI string, returning null for anything
+ * that is not a proper SAF document URI so callers never crash on foreign URIs.
+ *
+ * @param uri The URI string stored in [Audio.uri] or used as a playlist file key.
+ * @return The document ID (e.g. `primary:Music/song.mp3`), or null.
+ */
+internal fun safDocumentId(uri: String?): String? {
+    if (uri.isNullOrBlank()) return null
+    return runCatching { DocumentsContract.getDocumentId(uri.toUri()) }.getOrNull()
+}
+
+/**
+ * Snapshot of the audio table used to match M3U entries to library rows.
+ *
+ * <p>Built once per M3U processing run so a playlist with hundreds of entries does not
+ * re-query the database for every line. Both tables are keyed by the SAF document ID,
+ * which is the only stable identity a track has across rescans.</p>
+ *
+ * @author Hamza417
+ */
+internal class M3uTrackIndex(
+        private val byDirAndName: Map<String, Map<String, Audio>>,
+        private val byFilename: Map<String, Audio>
+) {
+
+    /** Number of distinct parent folders represented in the index. */
+    val directoryCount: Int get() = byDirAndName.size
+
+    /**
+     * Tries to match one M3U entry to a library row.
+     *
+     * <p>The lookup runs through three strategies in order of reliability:</p>
+     *
+     * 1. **Same-directory match** — the filename is looked up in the exact SAF parent folder
+     *    that contains the M3U file. This covers the vast majority of real playlists where
+     *    every track sits right next to the playlist file.
+     *
+     * 2. **Relative sub-path match** — if the entry looks like `SubFolder/song.mp3`, the
+     *    sub-folder is appended to the M3U's parent doc ID and we check that folder.
+     *
+     * 3. **Filename-anywhere match** — the filename is looked up across the entire library
+     *    regardless of which folder the file lives in. This is the widest net and catches
+     *    absolute paths from other devices or tracks that moved folders.
+     *
+     * <p>Windows-style backslashes are normalized before matching, which is common when
+     * playlists are authored on a PC.</p>
+     *
+     * @param entryPath      Raw path from the M3U entry, e.g. `Rock\song.mp3`.
+     * @param m3uParentDocId SAF document ID of the folder containing the M3U file.
+     * @return The matched [Audio], or null when nothing in the library fits the entry.
+     */
+    fun resolve(entryPath: String, m3uParentDocId: String?): Audio? {
+        val normalized = entryPath.replace('\\', '/')
+        val filename = normalized.substringAfterLast('/').lowercase()
+        if (filename.isEmpty()) return null
+
+        // Strategy 1 — same directory as the M3U file itself.
+        if (m3uParentDocId != null) {
+            byDirAndName[m3uParentDocId]?.get(filename)?.let { return it }
+        }
+
+        // Strategy 2 — relative path with a sub-folder segment, e.g. "Rock/song.mp3".
+        // We append the sub-folder to the M3U's parent doc ID and look there.
+        if (m3uParentDocId != null && !normalized.startsWith('/') && normalized.contains('/')) {
+            val relativeDir = normalized.substringBeforeLast('/')
+            byDirAndName["$m3uParentDocId/$relativeDir"]?.get(filename)?.let { return it }
+        }
+
+        // Strategy 3 — filename match anywhere in the library, ignoring directory.
+        return byFilename[filename]
+    }
+
+    companion object {
+
+        /**
+         * Builds both lookup tables in a single pass over the audio rows.
+         *
+         * <p>Rows without a SAF document ID are skipped: they can never be matched by a
+         * playlist entry, so keeping them would only waste memory.</p>
+         */
+        fun build(audios: List<Audio>): M3uTrackIndex {
+            val byDirAndName = HashMap<String, HashMap<String, Audio>>()
+            val byFilename = HashMap<String, Audio>()
+
+            for (audio in audios) {
+                val documentId = safDocumentId(audio.uri) ?: continue
+                val parentDocId = documentId.substringBeforeLast('/', missingDelimiterValue = "")
+                val filename = documentId.substringAfterLast('/').lowercase()
+                if (filename.isEmpty()) continue
+
+                byDirAndName
+                        .getOrPut(parentDocId) { HashMap() }
+                        .putIfAbsent(filename, audio)
+
+                byFilename.putIfAbsent(filename, audio)
+            }
+
+            return M3uTrackIndex(byDirAndName, byFilename)
+        }
+    }
+}

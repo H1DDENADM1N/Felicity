@@ -1,20 +1,17 @@
 package app.simple.felicity.repository.loader
 
 import android.content.Context
-import android.provider.DocumentsContract
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.WorkerThread
 import androidx.core.net.toUri
 import app.simple.felicity.core.m3u.M3uParser
 import app.simple.felicity.repository.database.instances.AudioDatabase
-import app.simple.felicity.repository.models.Audio
 import app.simple.felicity.repository.models.Playlist
 import app.simple.felicity.repository.models.PlaylistSongCrossRef
 import app.simple.felicity.repository.scanners.AudioScanner
 import app.simple.felicity.repository.scanners.SAFFile
 import app.simple.felicity.shared.utils.ProcessUtils.checkNotMainThread
-import java.nio.ByteBuffer
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -101,121 +98,21 @@ class PlaylistDatabaseLoader @Inject constructor(private val context: Context) {
         // Pull every audio row once and build two lookup tables from their SAF document IDs.
         // This is only done if we actually have M3U files to process, saving a massive DB query
         // and map allocation step when the library hasn't changed.
-        val audioByDirAndName = HashMap<String, HashMap<String, Audio>>()
-        val audioByFilename = HashMap<String, Audio>()
-
-        if (filesToProcess.isNotEmpty()) {
+        val trackIndex = if (filesToProcess.isNotEmpty()) {
             val allAudio = audioDao.getAllAudioListAll()
-
-            for (audio in allAudio) {
-                val docId = docIdOf(audio.uri) ?: continue
-                val parentDocId = docId.substringBeforeLast('/', missingDelimiterValue = "")
-                val filename = docId.substringAfterLast('/').lowercase()
-                if (filename.isEmpty()) continue
-
-                audioByDirAndName
-                    .getOrPut(parentDocId) { HashMap() }
-                    .putIfAbsent(filename, audio)
-
-                audioByFilename.putIfAbsent(filename, audio)
+            M3uTrackIndex.build(allAudio).also {
+                Log.d(TAG, "Built lookup index: ${allAudio.size} rows, " +
+                        "${it.directoryCount} unique parent directories.")
             }
-            Log.d(TAG, "Built lookup index: ${allAudio.size} rows, " +
-                    "${audioByDirAndName.size} unique parent directories.")
+        } else {
+            M3uTrackIndex.build(emptyList())
         }
 
         for ((uri, name, _, lastModified) in filesToProcess) {
-            val uriKey = uri.toString()
-            val existing = existingByKey[uriKey]
-
             // Open the M3U text through the ContentResolver — SAF-safe, no file descriptor
             // tricks needed, just a plain input stream from the content URI.
-            val content = runCatching {
-                context.contentResolver.openInputStream(uri)
-                    ?.bufferedReader(Charsets.UTF_8)
-                    ?.readText()
-            }.getOrNull() ?: run {
-                Log.e(TAG, "Could not read M3U file: $uriKey")
-                continue
-            }
-
-            val parsed = M3uParser.parse(content)
-            val playlistName = parsed.name?.takeIf { it.isNotBlank() }
-                ?: name.substringBeforeLast('.').ifBlank { "Unnamed Playlist" }
-
-            // Extract the SAF document ID of the M3U file and strip its filename to get the
-            // parent directory document ID. Track entries that are bare filenames or relative
-            // paths will be resolved against this parent directory first.
-            // E.g. "primary:Music/Playlists/mix.m3u" → parent is "primary:Music/Playlists"
-            val m3uDocId = docIdOf(uriKey)
-            val m3uParentDocId = m3uDocId?.substringBeforeLast('/', missingDelimiterValue = "")
-            Log.d(TAG, "Processing '$name' (parent doc: '$m3uParentDocId')")
-
-            val playlistId: Long = if (existing == null) {
-                playlistDao.insertPlaylist(
-                        Playlist(
-                                name = playlistName,
-                                isM3UPlaylist = true,
-                                m3uFilePath = uriKey,
-                                dateCreated = System.currentTimeMillis(),
-                                dateModified = lastModified
-                        )
-                ).also { Log.d(TAG, "Created playlist '$playlistName' id=$it") }
-            } else {
-                playlistDao.removeAllSongsFromPlaylist(existing.id)
-                playlistDao.updatePlaylist(existing.copy(
-                        name = playlistName,
-                        dateModified = lastModified
-                ))
-                Log.d(TAG, "Refreshing playlist '$playlistName' id=${existing.id}")
-                existing.id
-            }
-
-            val crossRefs = mutableListOf<PlaylistSongCrossRef>()
-
-            for ((index, entry) in parsed.entries.withIndex()) {
-                // Normalize Windows-style backslashes — common when M3U files are made on a PC.
-                val entryPath = entry.path.replace('\\', '/')
-                val entryFilename = entryPath.substringAfterLast('/').lowercase()
-
-                val resolved = resolveEntry(
-                        entryFilename = entryFilename,
-                        entryPath = entryPath,
-                        m3uParentDocId = m3uParentDocId,
-                        audioByDirAndName = audioByDirAndName,
-                        audioByFilename = audioByFilename
-                )
-
-                val hash = if (resolved != null) {
-                    Log.d(TAG, "  ✓ '${entry.path}' → '${docIdOf(resolved.uri)}'")
-                    resolved.hash
-                } else {
-                    Log.w(TAG, "  ✗ No match for '${entry.path}' — skipping.")
-                    continue
-                }
-
-                crossRefs.add(PlaylistSongCrossRef(playlistId, hash, index))
-            }
-
-            if (crossRefs.isEmpty()) {
-                Log.d(TAG, "Skipping empty playlist '$playlistName' (no songs found)")
-                // If it was already inserted/updated, we should probably remove it
-                if (existing != null) {
-                    playlistDao.deletePlaylist(existing)
-                } else {
-                    // For new playlist that was just inserted
-                    playlistDao.deletePlaylist(Playlist(
-                        id = playlistId,
-                        name = playlistName,
-                        isM3UPlaylist = true,
-                        m3uFilePath = uriKey,
-                        dateCreated = System.currentTimeMillis(),
-                        dateModified = lastModified
-                    ))
-                }
-            } else {
-                playlistDao.addSongsToPlaylist(crossRefs)
-                Log.d(TAG, "Linked ${crossRefs.size} track(s) to '$playlistName'")
-            }
+            val content = readM3uContent(uri) ?: continue
+            importM3uFile(uri, name, lastModified, content, trackIndex)
         }
 
         // Remove playlist rows whose M3U source file no longer exists anywhere on storage.
@@ -229,69 +126,108 @@ class PlaylistDatabaseLoader @Inject constructor(private val context: Context) {
     }
 
     /**
-     * Tries to match an M3U entry to an [Audio] row in the database using SAF document IDs.
+     * Imports (or refreshes) a single M3U file into the database.
      *
-     * The lookup runs through three strategies in order of reliability:
+     * <p>Kept at module visibility, with the file content passed in, so the import semantics
+     * — entry matching, refreshing an existing row, and dropping a playlist whose entries no
+     * longer resolve — can be exercised without a granted SAF tree.</p>
      *
-     * 1. **Same-directory match** — the filename is looked up in the exact SAF parent folder
-     *    that contains the M3U file. This covers the vast majority of real playlists where
-     *    every track sits right next to the playlist file.
-     *
-     * 2. **Relative sub-path match** — if the entry looks like "SubFolder/song.mp3", the
-     *    sub-folder is appended to the M3U's parent doc ID and we check that folder.
-     *
-     * 3. **Filename-anywhere match** — the filename is looked up across the entire library
-     *    regardless of which folder the file lives in. This is the widest net and catches
-     *    absolute paths from other devices or tracks that moved folders.
-     *
-     * @param entryFilename   Lowercase filename extracted from the M3U entry path.
-     * @param entryPath       Full normalized path from the M3U entry (for sub-path detection).
-     * @param m3uParentDocId  SAF document ID of the folder containing the M3U file.
-     * @param audioByDirAndName parentDocId → (filename → Audio) lookup.
-     * @param audioByFilename   filename → Audio lookup (any folder).
-     * @return The matched [Audio], or null if nothing was found.
+     * @param uri          Content URI of the M3U file; doubles as the playlist identity.
+     * @param name         Display name of the M3U file, used when the file carries no title.
+     * @param lastModified Last-modified timestamp of the M3U file on storage.
+     * @param content      Raw text of the M3U file.
+     * @param trackIndex   Library lookup tables built by [M3uTrackIndex.build].
      */
-    private fun resolveEntry(
-            entryFilename: String,
-            entryPath: String,
-            m3uParentDocId: String?,
-            audioByDirAndName: Map<String, Map<String, Audio>>,
-            audioByFilename: Map<String, Audio>
-    ): Audio? {
-        if (entryFilename.isEmpty()) return null
+    internal suspend fun importM3uFile(
+            uri: Uri,
+            name: String,
+            lastModified: Long,
+            content: String,
+            trackIndex: M3uTrackIndex
+    ) {
+        val uriKey = uri.toString()
+        val playlistDao = audioDatabase.playlistDao()
+        val existing = playlistDao.getM3uPlaylistByFilePath(uriKey)
 
-        // Strategy 1 — same directory as the M3U file itself.
-        if (m3uParentDocId != null) {
-            audioByDirAndName[m3uParentDocId]?.get(entryFilename)?.let { return it }
+        val parsed = M3uParser.parse(content)
+        val playlistName = parsed.name?.takeIf { it.isNotBlank() }
+            ?: name.substringBeforeLast('.').ifBlank { "Unnamed Playlist" }
+
+        // Extract the SAF document ID of the M3U file and strip its filename to get the
+        // parent directory document ID. Track entries that are bare filenames or relative
+        // paths will be resolved against this parent directory first.
+        // E.g. "primary:Music/Playlists/mix.m3u" → parent is "primary:Music/Playlists"
+        val m3uParentDocId = safDocumentId(uriKey)?.substringBeforeLast('/', missingDelimiterValue = "")
+        Log.d(TAG, "Processing '$name' (parent doc: '$m3uParentDocId')")
+
+        val playlistId: Long = if (existing == null) {
+            playlistDao.insertPlaylist(
+                    Playlist(
+                            name = playlistName,
+                            isM3UPlaylist = true,
+                            m3uFilePath = uriKey,
+                            dateCreated = System.currentTimeMillis(),
+                            dateModified = lastModified
+                    )
+            ).also { Log.d(TAG, "Created playlist '$playlistName' id=$it") }
+        } else {
+            playlistDao.removeAllSongsFromPlaylist(existing.id)
+            playlistDao.updatePlaylist(existing.copy(
+                    name = playlistName,
+                    dateModified = lastModified
+            ))
+            Log.d(TAG, "Refreshing playlist '$playlistName' id=${existing.id}")
+            existing.id
         }
 
-        // Strategy 2 — relative path with a sub-folder segment, e.g. "Rock/song.mp3".
-        // We append the sub-folder to the M3U's parent doc ID and look there.
-        if (m3uParentDocId != null && !entryPath.startsWith('/') && entryPath.contains('/')) {
-            val relativeDir = entryPath.substringBeforeLast('/')
-            val resolvedParent = "$m3uParentDocId/$relativeDir"
-            audioByDirAndName[resolvedParent]?.get(entryFilename)?.let { return it }
+        val crossRefs = mutableListOf<PlaylistSongCrossRef>()
+
+        for ((position, entry) in parsed.entries.withIndex()) {
+            val resolved = trackIndex.resolve(entry.path, m3uParentDocId)
+
+            if (resolved == null) {
+                Log.w(TAG, "  ✗ No match for '${entry.path}' — skipping.")
+                continue
+            }
+
+            Log.d(TAG, "  ✓ '${entry.path}' → '${safDocumentId(resolved.uri)}'")
+            crossRefs.add(PlaylistSongCrossRef(playlistId, resolved.hash, position))
         }
 
-        // Strategy 3 — filename match anywhere in the library, ignoring directory.
-        audioByFilename[entryFilename]?.let { return it }
-
-        return null
+        if (crossRefs.isEmpty()) {
+            Log.d(TAG, "Skipping empty playlist '$playlistName' (no songs found)")
+            // The row was already inserted/updated above, so drop it again — an M3U whose
+            // tracks are all gone should not linger as an empty playlist in the library.
+            if (existing != null) {
+                playlistDao.deletePlaylist(existing)
+            } else {
+                playlistDao.deletePlaylist(Playlist(
+                    id = playlistId,
+                    name = playlistName,
+                    isM3UPlaylist = true,
+                    m3uFilePath = uriKey,
+                    dateCreated = System.currentTimeMillis(),
+                    dateModified = lastModified
+                ))
+            }
+        } else {
+            playlistDao.addSongsToPlaylist(crossRefs)
+            Log.d(TAG, "Linked ${crossRefs.size} track(s) to '$playlistName'")
+        }
     }
 
     /**
-     * Safely extracts the SAF document ID from a content URI string, returning null
-     * for anything that is not a proper SAF document URI so the caller never crashes.
-     *
-     * @param uri The URI string stored in [Audio.uri] or used as a playlist file key.
-     * @return The document ID (e.g. "primary:Music/song.mp3"), or null.
+     * Reads the raw text of an M3U file through the ContentResolver, returning null
+     * (and logging) when the document cannot be opened.
      */
-    private fun docIdOf(uri: String?): String? {
-        if (uri.isNullOrBlank()) return null
-        return runCatching { DocumentsContract.getDocumentId(uri.toUri()) }.getOrNull()
+    private fun readM3uContent(uri: Uri): String? {
+        return runCatching {
+            context.contentResolver.openInputStream(uri)
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.readText()
+        }.getOrNull() ?: run {
+            Log.e(TAG, "Could not read M3U file: $uri")
+            null
+        }
     }
-
-
-
-
 }
