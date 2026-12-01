@@ -631,8 +631,7 @@ class FelicityVisualizer @JvmOverloads constructor(
      * on the accent color, and anything past the midpoint snaps close to the pure zone color.
      */
     private fun punchyWeight(energy: Float): Float {
-        val t = ((sqrt(energy) - PUNCH_START) / (PUNCH_END - PUNCH_START)).coerceIn(0f, 1f)
-        return t * t * (3f - 2f * t)
+        return VisualizerPalette.punchyWeight(energy)
     }
 
     /**
@@ -1415,9 +1414,7 @@ class FelicityVisualizer @JvmOverloads constructor(
      * @param fraction Position along the gradient in the range [0..1].
      */
     private fun sampleColors(colors: IntArray, fraction: Float): Int {
-        val scaled = fraction.coerceIn(0f, 1f) * (colors.size - 1)
-        val index = scaled.toInt().coerceAtMost(colors.size - 2)
-        return ColorUtils.blendARGB(colors[index], colors[index + 1], scaled - index)
+        return VisualizerPalette.sample(colors, fraction)
     }
 
     /**
@@ -1425,10 +1422,7 @@ class FelicityVisualizer @JvmOverloads constructor(
      * always differ slightly and the colors flow into each other without flat plateaus.
      */
     private fun sampleZoneColor(palette: IntArray, fraction: Float): Int {
-        val scaled = fraction.coerceIn(0f, 1f) * (palette.size - 1)
-        val index = scaled.toInt().coerceAtMost(palette.size - 2)
-        val t = scaled - index
-        return ColorUtils.blendARGB(palette[index], palette[index + 1], t * t * (3f - 2f * t))
+        return VisualizerPalette.sampleSmooth(palette, fraction)
     }
 
     companion object {
@@ -1453,12 +1447,6 @@ class FelicityVisualizer @JvmOverloads constructor(
                 0xFF2979FF.toInt(),
                 0xFF9D4DFF.toInt()
         )
-
-        /** Square-rooted hit energy at which a band starts to leave the accent color. */
-        private const val PUNCH_START = 0.12f
-
-        /** Square-rooted hit energy at which a band shows the pure zone color. */
-        private const val PUNCH_END = 0.75f
 
         /**
          * Zone colors used in [VisualizerMode.WAVE], in the same order as [ZONE_COLORS]. They are

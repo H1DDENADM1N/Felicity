@@ -637,24 +637,15 @@ class WaveformSeekbar @JvmOverloads constructor(
      * When [optics] is 0 this simply returns the same value, keeping the waveform flat.
      */
     private fun curvedOffset(rawOffset: Float): Float {
-        if (optics <= 0f) return rawOffset
-        val halfWidth = width / 2f
-        if (halfWidth <= 0f) return rawOffset
-        // A wider lens angle means a stronger, rounder bend. Normalizing by sin(lensArc)
-        // keeps the outer edges of the visible area anchored at the view edges.
-        val lensArc = optics * FISH_EYE_LENS_ARC
-        val u = rawOffset / halfWidth
-        // The sine bend is only well-behaved (monotonic) for |u| <= 1. Beyond that it would
-        // fold back on itself, mapping far-away bars onto the same screen position as bars
-        // near the center — producing duplicate, overlapping copies of the waveform at high
-        // optics values. Clamping the curved portion and continuing linearly from the clamped
-        // edge keeps the whole function monotonic and unbounded, so anything actually offscreen
-        // stays offscreen no matter how far rawOffset extends.
-        val uClamped = u.coerceIn(-1f, 1f)
-        val curved = sin(uClamped * lensArc) / sin(lensArc) * halfWidth
-        val overshoot = (u - uClamped) * halfWidth
-        return curved + overshoot
+        return WaveformOptics.curve(rawOffset, width / 2f, lensArc())
     }
+
+    /**
+     * Lens aperture in radians, or 0 when the lens is disabled. A wider lens angle means a
+     * stronger, rounder bend; [WaveformOptics] normalizes by `sin(lensArc)` so the outer
+     * edges of the visible area stay anchored at the view edges.
+     */
+    private fun lensArc(): Float = optics * FISH_EYE_LENS_ARC
 
     /**
      * Returns the bar's position on the fish-eye lens expressed as an angle (in radians),
@@ -664,15 +655,7 @@ class WaveformSeekbar @JvmOverloads constructor(
      * a given bar currently sits.
      */
     private fun lensAngleRad(rawOffset: Float): Float {
-        if (optics <= 0f) return 0f
-        val halfWidth = width / 2f
-        if (halfWidth <= 0f) return 0f
-        val lensArc = optics * FISH_EYE_LENS_ARC
-        // Same clamping rationale as curvedOffset: beyond the lens's domain the bar is
-        // offscreen anyway, so its angle no longer matters — clamping just keeps the
-        // trigonometric terms from wobbling back for very large offsets.
-        val u = (rawOffset / halfWidth).coerceIn(-1f, 1f)
-        return u * lensArc
+        return WaveformOptics.lensAngle(rawOffset, width / 2f, lensArc())
     }
 
     /**
@@ -681,9 +664,7 @@ class WaveformSeekbar @JvmOverloads constructor(
      * so their heights are foreshortened by the cosine of their lens angle.
      */
     private fun barHeightScale(rawOffset: Float): Float {
-        if (optics <= 0f) return 1f
-        val theta = lensAngleRad(rawOffset)
-        return 1f - optics * (1f - cos(theta))
+        return WaveformOptics.heightScale(rawOffset, width / 2f, lensArc(), optics)
     }
 
     /**
@@ -764,12 +745,7 @@ class WaveformSeekbar @JvmOverloads constructor(
      * lens seeks to the correct position instead of a nearby one.
      */
     private fun uncurveOffset(curvedOffset: Float): Float {
-        if (optics <= 0f) return curvedOffset
-        val halfWidth = width / 2f
-        if (halfWidth <= 0f) return curvedOffset
-        val lensArc = optics * FISH_EYE_LENS_ARC
-        val u = curvedOffset / halfWidth
-        return asin((u * sin(lensArc)).coerceIn(-1f, 1f)) / lensArc * halfWidth
+        return WaveformOptics.uncurve(curvedOffset, width / 2f, lensArc())
     }
 
     /** Linearly interpolates between [a] and [b] by [t] in the range [0.0, 1.0]. */
