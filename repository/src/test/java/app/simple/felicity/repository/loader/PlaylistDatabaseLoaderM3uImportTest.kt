@@ -23,6 +23,20 @@ import org.robolectric.RuntimeEnvironment
  * upstream #205: entries that match nothing are skipped (no placeholder rows are invented),
  * and a playlist that ends up with zero resolvable tracks is not kept around.
  *
+ * <p>This is the replacement for the retired `M3uRepositoryImportTest`. Upstream confirmed in
+ * the #205 thread that `M3uRepository` was only a leftover of the SAF migration — every import
+ * now goes through [PlaylistDatabaseLoader] — so the coverage moved here instead of the class
+ * coming back. The two cases the old suite owned still exist, aimed at the SAF path:</p>
+ *
+ * <ul>
+ *   <li>`imports relative paths and links library tracks by uri` →
+ *       [imports bare filenames and links them by uri] and
+ *       [relative sub folder entries are resolved against the m3u parent].</li>
+ *   <li>`ghost entries use the EXTINF title` → deleted on purpose: #205 removed the ghost
+ *       placeholder mechanism, and [unmatched entries are skipped instead of becoming
+ *       placeholders] now pins the replacement behaviour.</li>
+ * </ul>
+ *
  * <p>The import entry point takes the file text directly, so the SAF tree permission that
  * normally gates [PlaylistDatabaseLoader.processM3uFiles] is not needed here.</p>
  */
