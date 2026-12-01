@@ -549,6 +549,9 @@
     <string name="bars">Bars</string>
     <string name="wave">Wave</string>
     <string name="blocks">Blocks</string>
+    <string name="mirror">Mirror</string>
+    <string name="dots">Dots</string>
+    <string name="tracers">Tracers</string>
     <string name="spectrum_colors">Spectrum Colors</string>
     <string name="current_queue">Queue %1$d</string>
     <string name="rename">Rename</string>
@@ -663,4 +666,7 @@
     <string name="continue_playback">Resume</string>
     <string name="playback_progress_song_missing">The last played song is no longer in this list.</string>
     <string name="playback_progress_none">No playback progress yet — starting from the first song.</string>
+
+    <!-- Playing queue drag lock -->
+    <string name="drag_lock">Drag Lock</string>
 </resources>
