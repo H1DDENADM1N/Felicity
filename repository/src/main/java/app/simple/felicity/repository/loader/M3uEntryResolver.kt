@@ -4,6 +4,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import app.simple.felicity.repository.models.Audio
+import java.text.Normalizer
 
 /**
  * Extracts the SAF document ID from a content URI string, returning null for anything
@@ -16,6 +17,17 @@ internal fun safDocumentId(uri: String?): String? {
     if (uri.isNullOrBlank()) return null
     return runCatching { DocumentsContract.getDocumentId(uri.toUri()) }.getOrNull()
 }
+
+/**
+ * Folds a path into the form used for matching: composed (NFC) and lowercase.
+ *
+ * <p>Both halves matter. macOS writes playlist entries with decomposed accents
+ * (`e` + U+0301) while Android storage reports the composed form (`é`, U+00E9), so an
+ * accented filename would otherwise never match its own file — exactly how the old
+ * loader ended up inventing ghost rows for tracks that were sitting right there.</p>
+ */
+private fun String.matchKey(): String =
+        Normalizer.normalize(this, Normalizer.Form.NFC).lowercase()
 
 /**
  * Snapshot of the audio table used to match M3U entries to library rows.
@@ -51,7 +63,8 @@ internal class M3uTrackIndex(
      *    absolute paths from other devices or tracks that moved folders.
      *
      * <p>Windows-style backslashes are normalized before matching, which is common when
-     * playlists are authored on a PC.</p>
+     * playlists are authored on a PC. Accents are folded to NFC on both sides, so a
+     * decomposed entry still finds the composed name the storage layer reports.</p>
      *
      * @param entryPath      Raw path from the M3U entry, e.g. `Rock\song.mp3`.
      * @param m3uParentDocId SAF document ID of the folder containing the M3U file.
@@ -59,19 +72,19 @@ internal class M3uTrackIndex(
      */
     fun resolve(entryPath: String, m3uParentDocId: String?): Audio? {
         val normalized = entryPath.replace('\\', '/')
-        val filename = normalized.substringAfterLast('/').lowercase()
+        val filename = normalized.substringAfterLast('/').matchKey()
         if (filename.isEmpty()) return null
 
         // Strategy 1 — same directory as the M3U file itself.
         if (m3uParentDocId != null) {
-            byDirAndName[m3uParentDocId]?.get(filename)?.let { return it }
+            byDirAndName[m3uParentDocId.matchKey()]?.get(filename)?.let { return it }
         }
 
         // Strategy 2 — relative path with a sub-folder segment, e.g. "Rock/song.mp3".
         // We append the sub-folder to the M3U's parent doc ID and look there.
         if (m3uParentDocId != null && !normalized.startsWith('/') && normalized.contains('/')) {
             val relativeDir = normalized.substringBeforeLast('/')
-            byDirAndName["$m3uParentDocId/$relativeDir"]?.get(filename)?.let { return it }
+            byDirAndName["$m3uParentDocId/$relativeDir".matchKey()]?.get(filename)?.let { return it }
         }
 
         // Strategy 3 — filename match anywhere in the library, ignoring directory.
@@ -92,8 +105,8 @@ internal class M3uTrackIndex(
 
             for (audio in audios) {
                 val documentId = safDocumentId(audio.uri) ?: continue
-                val parentDocId = documentId.substringBeforeLast('/', missingDelimiterValue = "")
-                val filename = documentId.substringAfterLast('/').lowercase()
+                val parentDocId = documentId.substringBeforeLast('/', missingDelimiterValue = "").matchKey()
+                val filename = documentId.substringAfterLast('/').matchKey()
                 if (filename.isEmpty()) continue
 
                 byDirAndName

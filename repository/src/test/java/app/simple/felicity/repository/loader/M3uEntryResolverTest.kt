@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.text.Normalizer
 
 /**
  * Pins the three M3U entry-matching strategies plus the path normalization that runs
@@ -64,6 +65,35 @@ class M3uEntryResolverTest {
     }
 
     @Test
+    fun `decomposed entry matches a composed library name`() {
+        // macOS writes "Después" as "e" + U+0301 while storage reports "é" (U+00E9).
+        val composed = "primary:Music/Playlists/02. Después de la Playa.m4a"
+        val accented = M3uTrackIndex.build(listOf(audio(hash = 31, documentId = composed)))
+
+        assertEquals(31L, accented.resolve(nfd("02. Después de la Playa.m4a"), playlists)?.hash)
+    }
+
+    @Test
+    fun `composed entry matches a decomposed library name`() {
+        // The mismatch can point either way, so both sides get folded.
+        val decomposed = nfd("primary:Music/Playlists/06. Telephone (feat. Beyoncé).m4a")
+        val accented = M3uTrackIndex.build(listOf(audio(hash = 32, documentId = decomposed)))
+
+        assertEquals(32L, accented.resolve("06. Telephone (feat. Beyoncé).m4a", playlists)?.hash)
+    }
+
+    @Test
+    fun `decomposed sub folder segment still resolves`() {
+        val composed = "primary:Music/Playlists/Bad Bunny/02. Después de la Playa.m4a"
+        val accented = M3uTrackIndex.build(listOf(audio(hash = 33, documentId = composed)))
+
+        assertEquals(
+                33L,
+                accented.resolve(nfd("Bad Bunny/02. Después de la Playa.m4a"), playlists)?.hash
+        )
+    }
+
+    @Test
     fun `entry without a filename resolves to null`() {
         assertNull(index.resolve("", playlists))
         assertNull(index.resolve("Rock/", playlists))
@@ -103,6 +133,13 @@ class M3uEntryResolverTest {
 
     private fun safUri(documentId: String): String =
             "content://com.android.externalstorage.documents/document/" + Uri.encode(documentId)
+
+    /** Decomposed form (NFD), the way macOS-authored playlists store accented names. */
+    private fun nfd(value: String): String {
+        val decomposed = Normalizer.normalize(value, Normalizer.Form.NFD)
+        require(decomposed != value) { "'$value' has no accent to decompose" }
+        return decomposed
+    }
 
     private fun audio(hash: Long, documentId: String) = Audio().apply {
         this.hash = hash

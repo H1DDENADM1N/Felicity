@@ -17,6 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.text.Normalizer
 
 /**
  * End-to-end M3U import against the real database, covering the semantics introduced by
@@ -144,6 +145,17 @@ class PlaylistDatabaseLoaderM3uImportTest {
         import("Road Trip.m3u", "next-door.mp3\n")
 
         assertEquals("Road Trip", onlyPlaylist().name)
+    }
+
+    @Test
+    fun `a decomposed entry links to the composed library row`() = onDb {
+        // macOS-authored playlists store accents decomposed; storage answers composed.
+        insertSongs(song(11, "$playlists/02. Después de la Playa.m4a"))
+        val decomposed = Normalizer.normalize("02. Después de la Playa.m4a", Normalizer.Form.NFD)
+
+        import("mac.m3u", "#PLAYLIST:Mac\n$decomposed\n")
+
+        assertEquals(listOf(11L), linkedHashes(onlyPlaylist().id))
     }
 
     // ---- helpers -------------------------------------------------------------------------
