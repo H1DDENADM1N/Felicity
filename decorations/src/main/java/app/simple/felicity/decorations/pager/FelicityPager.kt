@@ -589,8 +589,7 @@ class FelicityPager @JvmOverloads constructor(
      */
     private fun obtainView(position: Int): View {
         val ad = adapter!!
-        val i = recyclePool.indexOfLast { it.parent == null }
-        val v = if (i >= 0) recyclePool.removeAt(i) else ad.onCreateView(position, this)
+        val v = recyclePool.takeLastUsable { it.parent == null } ?: ad.onCreateView(position, this)
         ad.onBindView(position, v)
         return v
     }
