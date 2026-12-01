@@ -3,6 +3,7 @@ package app.simple.felicity.repository.scanners
 import app.simple.felicity.manager.SharedPreferences
 import app.simple.felicity.preferences.LibraryPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -15,7 +16,8 @@ import java.io.File
 
 /**
  * Covers the java.io.File scanning path (extension matching, hidden files/folders,
- * recursion). The SAF path needs a document provider and is out of scope here.
+ * recursion) plus the playlist extension rule the SAF walk shares. The SAF tree walk
+ * itself needs a document provider and is out of scope here.
  */
 @RunWith(RobolectricTestRunner::class)
 class AudioScannerTest {
@@ -101,18 +103,22 @@ class AudioScannerTest {
     @Test
     fun `invalid root returns an empty list`() {
         assertTrue(scanner.getAudioFiles(File(tempFolder.root, "missing")).isEmpty())
-        assertTrue(scanner.getM3uFiles(File(tempFolder.root, "missing")).isEmpty())
     }
 
     @Test
     fun `m3u scan only accepts playlist extensions`() {
-        val root = tempFolder.newFolder("playlists")
-        write(root, "a.m3u")
-        write(root, "b.M3U8")
-        write(root, "c.mp3")
-        write(root, "d.txt")
+        // The File-based playlist walk is gone (the SAF tree walk is the only production
+        // path), so pin the shared extension rule directly instead.
+        with(scanner) {
+            assertTrue("mix.m3u".isM3uFile())
+            assertTrue("mix.M3U8".isM3uFile())
+            assertTrue("MIX.M3u".isM3uFile())
 
-        assertEquals(setOf("a.m3u", "b.M3U8"), scanner.getM3uFiles(root).map { it.name }.toSet())
+            assertFalse("mix.mp3".isM3uFile())
+            assertFalse("mix.txt".isM3uFile())
+            assertFalse("m3u".isM3uFile())
+            assertFalse("".isM3uFile())
+        }
     }
 
     private fun write(dir: File, name: String, content: String = "x") {

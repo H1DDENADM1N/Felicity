@@ -63,19 +63,6 @@ class AudioScanner {
         return collectAudio(root, skipHiddenFiles, skipHiddenFolders)
     }
 
-    fun getM3uFiles(root: File): List<File> {
-        if (!root.exists() || !root.isDirectory) {
-            Log.e(TAG, "Invalid root directory for M3U scan: ${root.absolutePath}")
-            return emptyList()
-        }
-        Log.d(TAG, "Scanning for M3U files in: ${root.absolutePath}")
-
-        val skipHiddenFiles = LibraryPreferences.isSkipHiddenFiles()
-        val skipHiddenFolders = LibraryPreferences.isSkipHiddenFolders()
-
-        return collectM3u(root, skipHiddenFiles, skipHiddenFolders)
-    }
-
     // SAF-based scanning — one ContentResolver.query() per directory instead of
     // one Binder IPC per child attribute. This is the fast path.
 
@@ -124,12 +111,6 @@ class AudioScanner {
         return AUDIO_EXTENSIONS.contains(ext.lowercase())
     }
 
-    private fun File.isM3uFile(): Boolean {
-        val ext = extension
-        if (ext.isEmpty()) return false
-        return M3U_EXTENSIONS.contains(ext.lowercase())
-    }
-
     /** Returns true if this file name's extension belongs to the audio set. */
     private fun String.isAudioFile(): Boolean {
         val ext = substringAfterLast('.', "")
@@ -137,8 +118,12 @@ class AudioScanner {
         return AUDIO_EXTENSIONS.contains(ext.lowercase())
     }
 
-    /** Returns true if this file name's extension belongs to the M3U set. */
-    private fun String.isM3uFile(): Boolean {
+    /**
+     * Returns true if this file name's extension belongs to the M3U set. Shared by the SAF
+     * walk and the playlist loader, so it is the one place the accepted playlist extensions
+     * are decided.
+     */
+    internal fun String.isM3uFile(): Boolean {
         val ext = substringAfterLast('.', "")
         if (ext.isEmpty()) return false
         return M3U_EXTENSIONS.contains(ext.lowercase())
@@ -167,28 +152,6 @@ class AudioScanner {
                         Log.d(TAG, "Skipping hidden file: ${file.absolutePath}")
                         return@forEach
                     }
-                    result.add(file)
-                }
-            }
-
-        return result
-    }
-
-    private fun collectM3u(
-            root: File,
-            skipHiddenFiles: Boolean,
-            skipHiddenFolders: Boolean
-    ): List<File> {
-        val result = mutableListOf<File>()
-
-        root.walkTopDown()
-            .onEnter { dir ->
-                if (skipHiddenFolders && dir.name.startsWith(".")) return@onEnter false
-                return@onEnter true
-            }
-            .forEach { file ->
-                if (file.isFile && file.length() > 0 && file.isM3uFile()) {
-                    if (skipHiddenFiles && file.name.startsWith(".")) return@forEach
                     result.add(file)
                 }
             }
