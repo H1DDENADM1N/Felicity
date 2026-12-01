@@ -548,4 +548,5 @@
     <string name="alphabet_index_when_title_sorted_summary">Yalnızca başlığa göre sıralandığında. Şarkılar ilk harfe göre gruplanır, bu yüzden rakamla başlayan başlıklar Z\'den sonra gelir.</string>
     <string name="scroll_style_slider">Kaydırıcı</string>
     <string name="scroll_style_index">Dizin</string>
+    <string name="drag_lock">Sürükleme Kilidi</string>
 </resources>

@@ -548,4 +548,5 @@
     <string name="alphabet_index_when_title_sorted_summary">Nur bei Sortierung nach Titel. Titel werden nach Anfangsbuchstaben gruppiert, Zifferntitel rutschen hinter Z.</string>
     <string name="scroll_style_slider">Schieber</string>
     <string name="scroll_style_index">Index</string>
+    <string name="drag_lock">Zieh-Sperre</string>
 </resources>

@@ -562,4 +562,5 @@
     <string name="alphabet_index_when_title_sorted_summary">فقط هنگام مرتب‌سازی بر اساس عنوان. آهنگ‌ها بر پایه حرف اول گروه‌بندی می‌شوند، پس عنوان‌های عددی بعد از Z می‌آیند.</string>
     <string name="scroll_style_slider">لغزنده</string>
     <string name="scroll_style_index">نمایه</string>
+    <string name="drag_lock">قفل کشیدن</string>
 </resources>

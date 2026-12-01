@@ -573,4 +573,5 @@
     <string name="alphabet_index_when_title_sorted_summary">Uniquement en tri par titre. Les morceaux sont regroupés par initiale, les titres numériques passent après le Z.</string>
     <string name="scroll_style_slider">Curseur</string>
     <string name="scroll_style_index">Index</string>
+    <string name="drag_lock">Verrouillage du glisser</string>
 </resources>
