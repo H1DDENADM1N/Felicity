@@ -32,6 +32,9 @@ object PlayerPreferences {
     const val SLEEP_TIMER_ACTION_PAUSE = 0
     const val SLEEP_TIMER_ACTION_SHUTDOWN = 1
 
+    /** SharedPreferences key for the playing-queue drag lock toggle. */
+    const val QUEUE_LOCKED = "queue_locked"
+
     fun setRepeatMode(value: Int) {
         SharedPreferences.getSharedPreferences().edit { putInt(REPEAT_MODE, value) }
     }
@@ -99,11 +102,15 @@ object PlayerPreferences {
         return SharedPreferences.getSharedPreferences().getInt(SLEEP_TIMER_ACTION, SLEEP_TIMER_ACTION_PAUSE)
     }
 
+    /**
+     * Whether the playing queue refuses drag-to-reorder. Upstream #200 ships this as an
+     * opt-in, so a queue that was never locked must stay draggable.
+     */
     fun isQueueLocked(): Boolean {
-        return SharedPreferences.getSharedPreferences().getBoolean("queue_locked", false)
+        return SharedPreferences.getSharedPreferences().getBoolean(QUEUE_LOCKED, false)
     }
 
     fun setQueueLocked(value: Boolean) {
-        SharedPreferences.getSharedPreferences().edit { putBoolean("queue_locked", value) }
+        SharedPreferences.getSharedPreferences().edit { putBoolean(QUEUE_LOCKED, value) }
     }
 }
