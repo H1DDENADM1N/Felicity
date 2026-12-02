@@ -158,6 +158,20 @@ class PlaylistDatabaseLoaderM3uImportTest {
         assertEquals(listOf(11L), linkedHashes(onlyPlaylist().id))
     }
 
+    @Test
+    fun `nfc and nfd twins both import to their own rows`() = onDb {
+        // Two real files that fold onto one key must not lose one another: each entry
+        // resolves by its original spelling, so both tracks land in the playlist.
+        insertSongs(
+                song(41, "$playlists/Café.m4a"),
+                song(42, "$playlists/Cafe\u0301.m4a")
+        )
+
+        import("collision.m3u", "#PLAYLIST:Twins\nCafé.m4a\nCafe\u0301.m4a\n")
+
+        assertEquals(listOf(41L, 42L), linkedHashes(onlyPlaylist().id))
+    }
+
     // ---- helpers -------------------------------------------------------------------------
 
     /**

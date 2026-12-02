@@ -2,9 +2,12 @@ package app.simple.felicity.repository.loader
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.util.Log
 import androidx.core.net.toUri
 import app.simple.felicity.repository.models.Audio
 import java.text.Normalizer
+
+private const val TAG = "M3uTrackIndex"
 
 /**
  * Extracts the SAF document ID from a content URI string, returning null for anything
@@ -25,9 +28,19 @@ internal fun safDocumentId(uri: String?): String? {
  * (`e` + U+0301) while Android storage reports the composed form (`é`, U+00E9), so an
  * accented filename would otherwise never match its own file — exactly how the old
  * loader ended up inventing ghost rows for tracks that were sitting right there.</p>
+ *
+ * Module-visible so the fold can be unit tested directly.
  */
-private fun String.matchKey(): String =
+internal fun String.matchKey(): String =
         Normalizer.normalize(this, Normalizer.Form.NFC).lowercase()
+
+/**
+ * One indexed row plus the lowercase spelling of its raw filename. When two files
+ * only differ by Unicode form, [matchKey] folds them onto one bucket; keeping the raw
+ * spelling lets an identically spelled entry pick the right one instead of silently
+ * losing a track.
+ */
+internal data class IndexedAudio(val audio: Audio, val rawFilename: String)
 
 /**
  * Snapshot of the audio table used to match M3U entries to library rows.
@@ -39,8 +52,8 @@ private fun String.matchKey(): String =
  * @author Hamza417
  */
 internal class M3uTrackIndex(
-        private val byDirAndName: Map<String, Map<String, Audio>>,
-        private val byFilename: Map<String, Audio>
+        private val byDirAndName: Map<String, Map<String, List<IndexedAudio>>>,
+        private val byFilename: Map<String, List<IndexedAudio>>
 ) {
 
     /** Number of distinct parent folders represented in the index. */
@@ -64,31 +77,60 @@ internal class M3uTrackIndex(
      *
      * <p>Windows-style backslashes are normalized before matching, which is common when
      * playlists are authored on a PC. Accents are folded to NFC on both sides, so a
-     * decomposed entry still finds the composed name the storage layer reports.</p>
+     * decomposed entry still finds the composed name the storage layer reports. When a
+     * normalized key holds more than one row, [pickAudio] prefers the file whose original
+     * spelling matches the entry.</p>
      *
      * @param entryPath      Raw path from the M3U entry, e.g. `Rock\song.mp3`.
      * @param m3uParentDocId SAF document ID of the folder containing the M3U file.
      * @return The matched [Audio], or null when nothing in the library fits the entry.
      */
-    fun resolve(entryPath: String, m3uParentDocId: String?): Audio? {
+    fun resolve(entryPath: String, m3uParentDocId: String?): Audio? =
+            resolveWithKey(entryPath, m3uParentDocId?.matchKey())
+
+    /**
+     * Same lookup as [resolve] but with the parent document ID already folded. The loader
+     * resolves hundreds of entries against one parent, so it folds once per playlist
+     * instead of once per entry; the resulting key is identical.
+     *
+     * @param entryPath  Raw path from the M3U entry.
+     * @param parentKey  NFC-normalized, lowercased parent document ID, or null.
+     */
+    fun resolveWithKey(entryPath: String, parentKey: String?): Audio? {
         val normalized = entryPath.replace('\\', '/')
         val filename = normalized.substringAfterLast('/').matchKey()
         if (filename.isEmpty()) return null
 
+        // Match against the raw spelling before falling back to any equivalent row.
+        val rawFilename = normalized.substringAfterLast('/').lowercase()
+
         // Strategy 1 — same directory as the M3U file itself.
-        if (m3uParentDocId != null) {
-            byDirAndName[m3uParentDocId.matchKey()]?.get(filename)?.let { return it }
+        if (parentKey != null) {
+            pickAudio(byDirAndName[parentKey]?.get(filename), rawFilename)?.let { return it }
         }
 
         // Strategy 2 — relative path with a sub-folder segment, e.g. "Rock/song.mp3".
-        // We append the sub-folder to the M3U's parent doc ID and look there.
-        if (m3uParentDocId != null && !normalized.startsWith('/') && normalized.contains('/')) {
+        // The parent is already normalized, so only the sub-folder needs folding.
+        if (parentKey != null && !normalized.startsWith('/') && normalized.contains('/')) {
             val relativeDir = normalized.substringBeforeLast('/')
-            byDirAndName["$m3uParentDocId/$relativeDir".matchKey()]?.get(filename)?.let { return it }
+            val resolvedParent = "$parentKey/${relativeDir.matchKey()}"
+            pickAudio(byDirAndName[resolvedParent]?.get(filename), rawFilename)?.let { return it }
         }
 
         // Strategy 3 — filename match anywhere in the library, ignoring directory.
-        return byFilename[filename]
+        return pickAudio(byFilename[filename], rawFilename)
+    }
+
+    /**
+     * Resolves a normalized-key bucket, preferring the row whose original spelling
+     * matches the entry. A single candidate is taken as-is; the first indexed row is
+     * the fallback when several rows are equivalent and none matches exactly.
+     */
+    private fun pickAudio(candidates: List<IndexedAudio>?, rawFilename: String): Audio? {
+        if (candidates.isNullOrEmpty()) return null
+        if (candidates.size == 1) return candidates.first().audio
+        return candidates.firstOrNull { it.rawFilename == rawFilename }?.audio
+                ?: candidates.first().audio
     }
 
     companion object {
@@ -100,20 +142,26 @@ internal class M3uTrackIndex(
          * playlist entry, so keeping them would only waste memory.</p>
          */
         fun build(audios: List<Audio>): M3uTrackIndex {
-            val byDirAndName = HashMap<String, HashMap<String, Audio>>()
-            val byFilename = HashMap<String, Audio>()
+            val byDirAndName = HashMap<String, HashMap<String, MutableList<IndexedAudio>>>()
+            val byFilename = HashMap<String, MutableList<IndexedAudio>>()
 
             for (audio in audios) {
                 val documentId = safDocumentId(audio.uri) ?: continue
-                val parentDocId = documentId.substringBeforeLast('/', missingDelimiterValue = "").matchKey()
-                val filename = documentId.substringAfterLast('/').matchKey()
-                if (filename.isEmpty()) continue
+                val rawFilename = documentId.substringAfterLast('/')
+                if (rawFilename.isEmpty()) continue
 
-                byDirAndName
-                        .getOrPut(parentDocId) { HashMap() }
-                        .putIfAbsent(filename, audio)
+                val parentKey = documentId.substringBeforeLast('/', missingDelimiterValue = "").matchKey()
+                val filenameKey = rawFilename.matchKey()
+                val indexed = IndexedAudio(audio, rawFilename.lowercase())
 
-                byFilename.putIfAbsent(filename, audio)
+                val inDir = byDirAndName.getOrPut(parentKey) { HashMap() }
+                val bucket = inDir.getOrPut(filenameKey) { mutableListOf() }
+                if (bucket.isNotEmpty()) {
+                    Log.w(TAG, "Filename collision in '$parentKey': '$filenameKey' matches " +
+                            "another row — exact spelling will be preferred.")
+                }
+                bucket.add(indexed)
+                byFilename.getOrPut(filenameKey) { mutableListOf() }.add(indexed)
             }
 
             return M3uTrackIndex(byDirAndName, byFilename)

@@ -158,6 +158,9 @@ class PlaylistDatabaseLoader @Inject constructor(private val context: Context) {
         // paths will be resolved against this parent directory first.
         // E.g. "primary:Music/Playlists/mix.m3u" → parent is "primary:Music/Playlists"
         val m3uParentDocId = safDocumentId(uriKey)?.substringBeforeLast('/', missingDelimiterValue = "")
+        // Folded once per playlist rather than once per entry — normalization is not free
+        // on a 1500-entry playlist and every line probes the same parent folder.
+        val m3uParentKey = m3uParentDocId?.matchKey()
         Log.d(TAG, "Processing '$name' (parent doc: '$m3uParentDocId')")
 
         val playlistId: Long = if (existing == null) {
@@ -183,7 +186,7 @@ class PlaylistDatabaseLoader @Inject constructor(private val context: Context) {
         val crossRefs = mutableListOf<PlaylistSongCrossRef>()
 
         for ((position, entry) in parsed.entries.withIndex()) {
-            val resolved = trackIndex.resolve(entry.path, m3uParentDocId)
+            val resolved = trackIndex.resolveWithKey(entry.path, m3uParentKey)
 
             if (resolved == null) {
                 Log.w(TAG, "  ✗ No match for '${entry.path}' — skipping.")

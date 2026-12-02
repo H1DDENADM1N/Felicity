@@ -124,6 +124,39 @@ class M3uEntryResolverTest {
     }
 
     @Test
+    fun `nfc and nfd files in the same folder both stay reachable`() {
+        // Both names normalize to the same key; without the raw-spelling tie-break one
+        // of the two real files would be unreachable from its own playlist entry.
+        val collision = M3uTrackIndex.build(listOf(
+                audio(hash = 41, documentId = "primary:Music/Playlists/Café.m4a"),
+                audio(hash = 42, documentId = "primary:Music/Playlists/Cafe\u0301.m4a")
+        ))
+
+        assertEquals(41L, collision.resolve("Café.m4a", playlists)?.hash)
+        assertEquals(42L, collision.resolve("Cafe\u0301.m4a", playlists)?.hash)
+    }
+
+    @Test
+    fun `nfc and nfd files in different folders both stay reachable`() {
+        // Strategy 3 uses the library-wide bucket, where the same collision also occurs.
+        val collision = M3uTrackIndex.build(listOf(
+                audio(hash = 43, documentId = "primary:Music/NFC/Café.m4a"),
+                audio(hash = 44, documentId = "primary:Music/NFD/Cafe\u0301.m4a")
+        ))
+
+        assertEquals(43L, collision.resolve("Café.m4a", playlists)?.hash)
+        assertEquals(44L, collision.resolve("Cafe\u0301.m4a", playlists)?.hash)
+    }
+
+    @Test
+    fun `pre-folded parent key gives the same result`() {
+        assertEquals(index.resolve("Rock/hard.mp3", playlists)?.hash,
+                index.resolveWithKey("Rock/hard.mp3", playlists.matchKey())?.hash)
+        assertEquals(index.resolve("next-door.mp3", null)?.hash,
+                index.resolveWithKey("next-door.mp3", null)?.hash)
+    }
+
+    @Test
     fun `saf document id is extracted only from document uris`() {
         assertEquals("primary:Music/Playlists/mix.m3u", safDocumentId(safUri("primary:Music/Playlists/mix.m3u")))
         assertNull(safDocumentId("content://media/external/audio/media/7"))
