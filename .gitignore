@@ -30,3 +30,7 @@ local.properties
 /music/foss/release/*
 /blur/build/*
 /dist/
+# i18n toolkit runtime artifacts (tool source itself is tracked)
+/tools/i18n/state/
+__pycache__/
+*.pyc
