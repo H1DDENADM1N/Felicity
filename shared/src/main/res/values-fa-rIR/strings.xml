@@ -629,4 +629,22 @@
     <string name="weather_effect">جلوه آبوهوا</string>
     <string name="weather_effect_summary">جلوه آبوهوایی مانند برف یا برگ پاییزی را در پسزمینه نمایش بده.</string>
     <string name="winter">زمستان</string>
+    <string name="finish_last_song">پایان آخرین آهنگ</string>
+    <string name="finish_last_song_summary">پیش از اجرای اقدام نهایی، منتظر بمان تا آخرین آهنگ در حال پخش به پایان برسد.</string>
+    <string name="getting_music_ready">در حال آماده‌سازی…</string>
+    <string name="immersive_mode">حالت غوطه‌ور</string>
+    <string name="immersive_mode_summary">هنگام فعال بودن برخی صفحه‌های پرجلوه، برنامه را در حالت تمام‌صفحه اجرا کن.</string>
+    <string name="miniplayer_on_lyrics">مینی‌پلیر در صفحه متن آهنگ</string>
+    <string name="miniplayer_on_lyrics_summary">مینی‌پلیر شناور را هنگام باز بودن صفحه تمام‌صفحه متن آهنگ نمایان نگه می‌دارد تا کنترل‌های پخش همیشه یک لمس فاصله داشته باشند.</string>
+    <string name="miniplayer_width">عرض مینی‌پلیر</string>
+    <string name="miniplayer_width_summary">تنظیم عرض افقی مینی‌پلیر در حالت افقی.</string>
+    <string name="no_songs_to_shuffle">آهنگی برای پخش تصادفی یافت نشد.</string>
+    <string name="play_scope_message">فقط آهنگ‌های داخل همین پوشه پخش شوند یا همه آهنگ‌های زیرپوشه‌های آن هم شامل شوند؟</string>
+    <string name="play_scope_title">پخش آهنگ‌ها؟</string>
+    <string name="scanning_library">در حال اسکن کتابخانه</string>
+    <string name="shuffle_include_subfolders">شامل زیرپوشه‌ها</string>
+    <string name="shuffle_scope_message">فقط آهنگ‌های داخل همین پوشه به‌صورت تصادفی پخش شوند یا همه آهنگ‌های زیرپوشه‌های آن هم شامل شوند؟</string>
+    <string name="shuffle_scope_title">پخش تصادفی آهنگ‌ها؟</string>
+    <string name="shuffle_this_folder_only">فقط همین پوشه</string>
+    <string name="years">سال‌ها</string>
 </resources>

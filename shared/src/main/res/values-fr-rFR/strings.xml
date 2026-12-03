@@ -640,4 +640,12 @@
     <string name="weather_effect">Effet météo</string>
     <string name="weather_effect_summary">Afficher un effet météo comme la neige ou les feuilles d\'automne en arrière-plan.</string>
     <string name="winter">Hiver</string>
+    <string name="finish_last_song">Terminer la dernière chanson</string>
+    <string name="finish_last_song_summary">Attendre la fin de la dernière chanson en cours de lecture avant d\'exécuter l\'action finale.</string>
+    <string name="getting_music_ready">Préparation…</string>
+    <string name="immersive_mode">Mode immersif</string>
+    <string name="immersive_mode_summary">Utiliser l\'application en plein écran lorsque certains écrans très visuels sont actifs.</string>
+    <string name="miniplayer_on_lyrics">Mini-lecteur sur l\'écran des paroles</string>
+    <string name="miniplayer_on_lyrics_summary">Garde le mini-lecteur flottant visible lorsque l\'écran des paroles est ouvert, pour que les commandes de lecture restent toujours à portée de main.</string>
+    <string name="scanning_library">Analyse de la bibliothèque</string>
 </resources>

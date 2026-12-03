@@ -631,4 +631,22 @@
     <string name="weather_effect">Погодный эффект</string>
     <string name="weather_effect_summary">Показывать погодный эффект, например снег или осенние листья, на фоне.</string>
     <string name="winter">Зима</string>
+    <string name="finish_last_song">Доиграть последний трек</string>
+    <string name="finish_last_song_summary">Дождаться окончания последнего воспроизводимого трека перед выполнением финального действия.</string>
+    <string name="getting_music_ready">Подготовка…</string>
+    <string name="immersive_mode">Иммерсивный режим</string>
+    <string name="immersive_mode_summary">Использовать приложение в полноэкранном режиме, когда активны некоторые экраны с интенсивной графикой.</string>
+    <string name="miniplayer_on_lyrics">Мини-плеер на экране текста</string>
+    <string name="miniplayer_on_lyrics_summary">Оставляет плавающий мини-плеер видимым, пока открыт полноэкранный текст песни, чтобы элементы управления воспроизведением всегда были под рукой.</string>
+    <string name="miniplayer_width">Ширина мини-плеера</string>
+    <string name="miniplayer_width_summary">Настроить горизонтальную ширину мини-плеера в альбомной ориентации.</string>
+    <string name="no_songs_to_shuffle">Не найдено треков для случайного воспроизведения.</string>
+    <string name="play_scope_message">Воспроизводить только треки, находящиеся непосредственно в этой папке, или также включить все треки из её подпапок?</string>
+    <string name="play_scope_title">Воспроизвести треки?</string>
+    <string name="scanning_library">Сканирование медиатеки</string>
+    <string name="shuffle_include_subfolders">Включая подпапки</string>
+    <string name="shuffle_scope_message">Воспроизводить в случайном порядке только треки, находящиеся непосредственно в этой папке, или также включить все треки из её подпапок?</string>
+    <string name="shuffle_scope_title">Воспроизвести треки в случайном порядке?</string>
+    <string name="shuffle_this_folder_only">Только эта папка</string>
+    <string name="years">Годы</string>
 </resources>

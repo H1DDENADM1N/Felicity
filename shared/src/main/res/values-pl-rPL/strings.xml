@@ -644,4 +644,8 @@
     <string name="weather_effect">Efekt pogodowy</string>
     <string name="weather_effect_summary">Pokaż efekt pogodowy, np. śnieg lub jesienne liście, w tle.</string>
     <string name="winter">Zima</string>
+    <string name="finish_last_song">Dokończ ostatni utwór</string>
+    <string name="finish_last_song_summary">Poczekaj, aż ostatni odtwarzany utwór się skończy, zanim wykonana zostanie końcowa czynność.</string>
+    <string name="miniplayer_on_lyrics">Miniodtwarzacz na ekranie tekstu utworu</string>
+    <string name="miniplayer_on_lyrics_summary">Utrzymuje pływający miniodtwarzacz widoczny, gdy otwarty jest pełny ekran tekstu utworu, dzięki czemu elementy sterowania odtwarzaniem są zawsze pod ręką.</string>
 </resources>
