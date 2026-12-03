@@ -59,4 +59,24 @@ class PlayerPreferencesTest {
 
         assertTrue(PlayerPreferences.isQueueLocked())
     }
+
+    @Test
+    fun `finish last song is off until the sleep timer opts in`() {
+        // Default false matters: a countdown must stop on time until the user asks otherwise.
+        assertFalse(PlayerPreferences.isFinishLastSong())
+    }
+
+    @Test
+    fun `finish last song toggles independently of the other player preferences`() {
+        PlayerPreferences.setFinishLastSong(true)
+        assertTrue(PlayerPreferences.isFinishLastSong())
+
+        PlayerPreferences.setRepeatMode(2)
+        PlayerPreferences.setQueueLocked(true)
+        assertTrue(PlayerPreferences.isFinishLastSong())
+
+        PlayerPreferences.setFinishLastSong(false)
+        assertFalse(PlayerPreferences.isFinishLastSong())
+        assertTrue(PlayerPreferences.isQueueLocked())
+    }
 }

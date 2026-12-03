@@ -106,6 +106,22 @@ class AudioScannerTest {
     }
 
     @Test
+    fun `aiff aif and aifc are scanned so the new extractor can be reached`() {
+        // Upstream added AiffExtractor plus the "aif"/"aifc" extensions in the same merge.
+        // Without these three cases a library of AIFF files simply stays empty, and nothing
+        // else in the suite would notice.
+        val root = tempFolder.newFolder("aiff")
+        write(root, "song.aiff")
+        write(root, "SONG.AIF")
+        write(root, "compressed.AIFC")
+
+        assertEquals(
+                setOf("song.aiff", "SONG.AIF", "compressed.AIFC"),
+                scanner.getAudioFiles(root).map { it.name }.toSet()
+        )
+    }
+
+    @Test
     fun `m3u scan only accepts playlist extensions`() {
         // The File-based playlist walk is gone (the SAF tree walk is the only production
         // path), so pin the shared extension rule directly instead.
