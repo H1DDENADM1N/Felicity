@@ -35,6 +35,16 @@ object PlayerPreferences {
     /** SharedPreferences key for the playing-queue drag lock toggle. */
     const val QUEUE_LOCKED = "queue_locked"
 
+    private const val FINISH_LAST_SONG = "finish_last_song"
+
+    fun setFinishLastSong(value: Boolean) {
+        SharedPreferences.getSharedPreferences().edit { putBoolean(FINISH_LAST_SONG, value) }
+    }
+
+    fun isFinishLastSong(): Boolean {
+        return SharedPreferences.getSharedPreferences().getBoolean(FINISH_LAST_SONG, false)
+    }
+
     fun setRepeatMode(value: Int) {
         SharedPreferences.getSharedPreferences().edit { putInt(REPEAT_MODE, value) }
     }
