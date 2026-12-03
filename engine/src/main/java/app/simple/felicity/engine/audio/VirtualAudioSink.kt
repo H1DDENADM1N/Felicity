@@ -228,13 +228,9 @@ class VirtualAudioSink(
             throw AudioSink.ConfigurationException("Unsupported sink format", inputFormat)
         }
         synchronized(lock) {
-            val littleEndianEncoding = toLittleEndian(inputFormat.pcmEncoding)
+            val littleEndianEncoding = PcmEndian.toLittleEndian(inputFormat.pcmEncoding)
             swapBytesBytesPerSample = if (littleEndianEncoding != inputFormat.pcmEncoding) {
-                when (littleEndianEncoding) {
-                    C.ENCODING_PCM_24BIT -> 3
-                    C.ENCODING_PCM_32BIT -> 4
-                    else -> 2
-                }
+                PcmEndian.bytesPerSample(littleEndianEncoding)
             } else {
                 0
             }
@@ -305,7 +301,7 @@ class VirtualAudioSink(
             // buffer size the decoder happens to use.
             if (queuedUs >= MAX_QUEUED_US) return false
 
-            var currentBuffer = if (swapBytesBytesPerSample > 0) swapToLittleEndian(buffer) else buffer
+            var currentBuffer = if (swapBytesBytesPerSample > 0) PcmEndian.swap(buffer, swapBytesBytesPerSample) else buffer
             for (p in activeProcessors) {
                 p.queueInput(currentBuffer)
                 currentBuffer = p.output
@@ -339,30 +335,6 @@ class VirtualAudioSink(
             listener?.onPositionDiscontinuity()
         }
         return true
-    }
-
-    private fun toLittleEndian(encoding: Int): Int = when (encoding) {
-        C.ENCODING_PCM_16BIT_BIG_ENDIAN -> C.ENCODING_PCM_16BIT
-        C.ENCODING_PCM_24BIT_BIG_ENDIAN -> C.ENCODING_PCM_24BIT
-        C.ENCODING_PCM_32BIT_BIG_ENDIAN -> C.ENCODING_PCM_32BIT
-        else -> encoding
-    }
-
-    /** Must be called with [lock] held. Consumes the whole of [buffer] and returns a copy with reversed sample bytes. */
-    private fun swapToLittleEndian(buffer: ByteBuffer): ByteBuffer {
-        val size = swapBytesBytesPerSample
-        val samples = buffer.remaining() / size
-        val out = ByteBuffer.allocate(samples * size).order(ByteOrder.LITTLE_ENDIAN)
-        var p = buffer.position()
-        for (i in 0 until samples) {
-            for (b in size - 1 downTo 0) {
-                out.put(buffer.get(p + b))
-            }
-            p += size
-        }
-        buffer.position(buffer.limit())
-        out.flip()
-        return out
     }
 
     /** Must be called with [lock] held. Consumes the whole of [buffer]. */
