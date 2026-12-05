@@ -649,7 +649,8 @@
     <string name="shuffle_scope_title">¿Reproducir canciones en aleatorio?</string>
     <string name="shuffle_this_folder_only">Solo esta carpeta</string>
     <string name="years">Años</string>
-    <string name="path_name">Nombre de ruta</string>
+    <string name="path_sort_name_display_name">Nombre</string>
+    <string name="path_sort_name_display_file">Archivo</string>
     <string name="path_sort_name_display">Nombre de la canción al ordenar por ruta</string>
     <string name="path_sort_name_display_summary">Cuando la lista se ordena por ruta, se muestra el título de la etiqueta o el nombre del archivo.</string>
 </resources>

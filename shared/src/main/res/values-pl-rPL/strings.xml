@@ -648,7 +648,8 @@
     <string name="finish_last_song_summary">Poczekaj, aż ostatni odtwarzany utwór się skończy, zanim wykonana zostanie końcowa czynność.</string>
     <string name="miniplayer_on_lyrics">Miniodtwarzacz na ekranie tekstu utworu</string>
     <string name="miniplayer_on_lyrics_summary">Utrzymuje pływający miniodtwarzacz widoczny, gdy otwarty jest pełny ekran tekstu utworu, dzięki czemu elementy sterowania odtwarzaniem są zawsze pod ręką.</string>
-    <string name="path_name">Nazwa ścieżki</string>
+    <string name="path_sort_name_display_name">Nazwa</string>
+    <string name="path_sort_name_display_file">Plik</string>
     <string name="path_sort_name_display">Nazwa utworu przy sortowaniu według ścieżki</string>
     <string name="path_sort_name_display_summary">Gdy lista jest sortowana według ścieżki, wyświetlany jest tytuł znacznika lub nazwa pliku.</string>
 </resources>

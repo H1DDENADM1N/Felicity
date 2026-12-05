@@ -649,7 +649,8 @@
     <string name="shuffle_scope_title">Воспроизвести треки в случайном порядке?</string>
     <string name="shuffle_this_folder_only">Только эта папка</string>
     <string name="years">Годы</string>
-    <string name="path_name">Имя пути</string>
+    <string name="path_sort_name_display_name">Имя</string>
+    <string name="path_sort_name_display_file">Файл</string>
     <string name="path_sort_name_display">Название песни при сортировке по пути</string>
     <string name="path_sort_name_display_summary">Когда список отсортирован по пути, отображается название из тега или имя файла.</string>
 </resources>

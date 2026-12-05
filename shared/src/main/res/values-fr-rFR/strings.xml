@@ -648,7 +648,8 @@
     <string name="miniplayer_on_lyrics">Mini-lecteur sur l\'écran des paroles</string>
     <string name="miniplayer_on_lyrics_summary">Garde le mini-lecteur flottant visible lorsque l\'écran des paroles est ouvert, pour que les commandes de lecture restent toujours à portée de main.</string>
     <string name="scanning_library">Analyse de la bibliothèque</string>
-    <string name="path_name">Nom du chemin</string>
+    <string name="path_sort_name_display_name">Nom</string>
+    <string name="path_sort_name_display_file">Fichier</string>
     <string name="path_sort_name_display">Nom du morceau en tri par chemin</string>
     <string name="path_sort_name_display_summary">Lorsque la liste est triée par chemin, afficher le titre de la balise ou le nom du fichier.</string>
 </resources>

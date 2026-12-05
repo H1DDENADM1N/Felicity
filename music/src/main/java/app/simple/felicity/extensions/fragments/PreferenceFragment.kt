@@ -772,8 +772,10 @@ abstract class PreferenceFragment : MediaFragment() {
                 valueProvider = Supplier {
                     ButtonGroupState(
                             buttons = listOf(
-                                    Button(textResId = R.string.name),
-                                    Button(textResId = R.string.path_name)
+                                    Button(
+                                            textResId = R.string.path_sort_name_display_name),
+                                    Button(
+                                            textResId = R.string.path_sort_name_display_file)
                             ),
                             selectedIndex = if (UserInterfacePreferences.getPathSortNameDisplay() ==
                                     UserInterfacePreferences.PATH_SORT_NAME_DISPLAY_PATH
