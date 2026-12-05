@@ -124,7 +124,7 @@ def main():
     for fp, entries in per_file.items():
         if not os.path.exists(fp):
             raise SystemExit(f"target file missing: {fp}")
-        before = open(fp, encoding="utf-8").read()
+        before = open(fp, encoding="utf-8", newline="").read()
         after = insert_entries(before, [e[1] for e in entries])
         diff = difflib.unified_diff(before.splitlines(), after.splitlines(),
                                     fromfile=os.path.relpath(fp, C.PROJECT_ROOT) + " (before)",
@@ -156,13 +156,13 @@ def main():
 
     written = 0
     for fp, entries in per_file.items():
-        before = open(fp, encoding="utf-8").read()
+        before = open(fp, encoding="utf-8", newline="").read()
         new = insert_entries(before, [e[1] for e in entries])
         try:
             ET.fromstring(new)
         except ET.ParseError as e:
             raise SystemExit(f"illegal XML after write, aborted: {fp} -> {e}")
-        with open(fp, "w", encoding="utf-8") as f:
+        with open(fp, "w", encoding="utf-8", newline="") as f:
             f.write(new)
         written += len(entries)
     print(f"\n[apply] Wrote {written} translations to {len(per_file)} files.")
