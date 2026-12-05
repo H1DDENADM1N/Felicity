@@ -70,6 +70,14 @@ object UserInterfacePreferences {
     const val SONG_LIST_SCROLL_STYLE_SLIDER = 0
     const val SONG_LIST_SCROLL_STYLE_ALPHABET_INDEX = 1
 
+    /**
+     * Which name song lists show once they are ordered by path: the tag title (default, the
+     * same name every other sort order uses) or the file name on disk.
+     */
+    const val PATH_SORT_NAME_DISPLAY = "path_sort_name_display"
+    const val PATH_SORT_NAME_DISPLAY_NAME = 0
+    const val PATH_SORT_NAME_DISPLAY_PATH = 1
+
     const val MAX_LANDSCAPE_MINIPLAYER_WIDTH = 1.0f
     const val MIN_LANDSCAPE_MINIPLAYER_WIDTH = 0f
     const val DEFAULT_LANDSCAPE_MINIPLAYER_WIDTH = 0.8f
@@ -108,6 +116,18 @@ object UserInterfacePreferences {
             .edit {
                 putInt(SONG_LIST_SCROLL_STYLE, value)
             }
+    }
+
+    fun setPathSortNameDisplay(value: Int) {
+        getSharedPreferences()
+            .edit {
+                putInt(PATH_SORT_NAME_DISPLAY, value)
+            }
+    }
+
+    fun getPathSortNameDisplay(): Int {
+        return getSharedPreferences()
+            .getInt(PATH_SORT_NAME_DISPLAY, PATH_SORT_NAME_DISPLAY_NAME)
     }
 
     fun getHomeInterface(): Int {

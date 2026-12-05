@@ -568,6 +568,9 @@
     <string name="alphabet_index_when_title_sorted_summary">Only when sorted by title. Songs are re-grouped by initial letter, so numbered titles move after Z.</string>
     <string name="scroll_style_slider">Slider</string>
     <string name="scroll_style_index">Index</string>
+    <string name="path_sort_name_display">Song Name When Sorted by Path</string>
+    <string name="path_sort_name_display_summary">When the list is ordered by path, show the tag title or the file name on disk.</string>
+    <string name="path_name">Path Name</string>
     <string name="show_songs_first">Show Songs First</string>
     <string name="show_songs_first_summary">Show the song list before the album, artist, and genre sections on detail pages.</string>
     <string name="timer_position">Timer Position</string>

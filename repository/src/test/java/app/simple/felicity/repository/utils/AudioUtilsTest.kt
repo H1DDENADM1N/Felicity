@@ -1,13 +1,20 @@
 package app.simple.felicity.repository.utils
 
+import app.simple.felicity.constants.CommonPreferencesConstants
 import app.simple.felicity.manager.SharedPreferences
+import app.simple.felicity.preferences.UserInterfacePreferences
 import app.simple.felicity.repository.models.Audio
+import app.simple.felicity.repository.utils.AudioUtils.getDisplayTitle
+import app.simple.felicity.repository.utils.AudioUtils.getFileName
 import app.simple.felicity.repository.utils.AudioUtils.getProperAlbum
 import app.simple.felicity.repository.utils.AudioUtils.getProperArtists
 import app.simple.felicity.repository.utils.AudioUtils.getProperBitrate
 import app.simple.felicity.repository.utils.AudioUtils.getProperTitle
+import app.simple.felicity.repository.utils.AudioUtils.isPathNameTitleEnabled
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,5 +106,49 @@ class AudioUtilsTest {
     @Test
     fun `missing bitrate becomes Unknown`() {
         assertEquals("Unknown", Audio().apply { bitrate = 0 }.getProperBitrate())
+    }
+
+    @Test
+    fun `file name drops the directory and the audio extension`() {
+        val audio = Audio().apply {
+            path = "/storage/Music/EnglishPod 365/0001 - englishpod_B0001dg.mp3"
+            name = ""
+        }
+
+        assertEquals("0001 - englishpod_B0001dg", audio.getFileName())
+    }
+
+    @Test
+    fun `file name keeps a dot that is not an audio extension`() {
+        val audio = Audio().apply {
+            path = "/storage/Music/song.v2"
+            name = ""
+        }
+
+        assertEquals("song.v2", audio.getFileName())
+    }
+
+    @Test
+    fun `display title switches between tag title and file name`() {
+        val audio = Audio().apply {
+            title = "EnglishPod 0001"
+            path = "/storage/Music/EnglishPod 365/0001 - englishpod_B0001dg.mp3"
+            name = ""
+        }
+
+        assertEquals("EnglishPod 0001", audio.getDisplayTitle(false))
+        assertEquals("0001 - englishpod_B0001dg", audio.getDisplayTitle(true))
+    }
+
+    @Test
+    fun `path name display is only enabled when sorting by path`() {
+        UserInterfacePreferences.setPathSortNameDisplay(UserInterfacePreferences.PATH_SORT_NAME_DISPLAY_PATH)
+        try {
+            assertTrue(isPathNameTitleEnabled(CommonPreferencesConstants.BY_PATH))
+            assertFalse(isPathNameTitleEnabled(CommonPreferencesConstants.BY_TITLE))
+        } finally {
+            UserInterfacePreferences.setPathSortNameDisplay(UserInterfacePreferences.PATH_SORT_NAME_DISPLAY_NAME)
+        }
+        assertFalse(isPathNameTitleEnabled(CommonPreferencesConstants.BY_PATH))
     }
 }

@@ -49,6 +49,7 @@ import app.simple.felicity.repository.sort.PageSort.setGenrePageSort
 import app.simple.felicity.repository.sort.PageSort.setPlaylistPageSort
 import app.simple.felicity.repository.sort.PageSort.setPlaylistPageSortFromOrder
 import app.simple.felicity.repository.sort.PageSort.setYearPageSort
+import app.simple.felicity.repository.utils.AudioUtils.isPathNameTitleEnabled
 import app.simple.felicity.shared.constants.PageConstants
 import app.simple.felicity.shared.utils.TimeUtils.toDynamicTimeString
 import app.simple.felicity.shared.utils.ViewUtils.visible
@@ -76,7 +77,12 @@ class PageAdapter(
          * sort changes, data emissions and scroll recycling, and each of those must see the
          * current value even if no state push has arrived yet.</p>
          */
-        private val progressProvider: (String) -> PagePlaybackProgress? = { null }
+        private val progressProvider: (String) -> PagePlaybackProgress? = { null },
+        /**
+         * Reads the sort field the page's song rows currently use. Read on every song bind so
+         * a sort change is reflected without rebuilding the adapter.
+         */
+        private val songSortFieldProvider: () -> Int = { -1 }
 ) : RecyclerView.Adapter<VerticalListViewHolder>() {
 
     private var listener: GeneralAdapterCallbacks? = null
@@ -500,7 +506,7 @@ class PageAdapter(
             is Song -> {
                 val songItem = item as PageItem.SongItem
                 val showTrackInfo = pageType is PageType.AlbumPage
-                holder.bind(songItem.audio, showTrackInfo, songItem.allSongs.size)
+                holder.bind(songItem.audio, showTrackInfo, songItem.allSongs.size, isPathNameTitleEnabled(songSortFieldProvider()))
                 holder.binding.container.setOnClickListener {
                     listener?.onSongClicked(songItem.allSongs, songItem.position, holder.binding.cover)
                 }

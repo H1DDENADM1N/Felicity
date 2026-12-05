@@ -551,6 +551,9 @@
     <string name="alphabet_index_when_title_sorted_summary">仅在按标题排序时生效。歌曲会按首字母重新分组，数字开头的标题会排到 Z 之后。</string>
     <string name="scroll_style_slider">滑块</string>
     <string name="scroll_style_index">索引</string>
+    <string name="path_sort_name_display">按路径排序时歌名显示方式</string>
+    <string name="path_sort_name_display_summary">列表按路径排序时，歌名显示标签标题或磁盘上的文件名。</string>
+    <string name="path_name">路径名</string>
     <string name="drag_lock">拖拽锁定</string>
     <string name="album_art_palette_style">专辑封面调色板风格</string>
     <string name="album_art_palette_style_chic">别致</string>

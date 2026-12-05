@@ -763,6 +763,39 @@ abstract class PreferenceFragment : MediaFragment() {
         )
 
         preferences.add(alphabetIndexWhenTitleSorted)
+
+        val pathSortNameDisplay = Preference(
+                title = R.string.path_sort_name_display,
+                summary = R.string.path_sort_name_display_summary,
+                icon = R.drawable.ic_text_fields,
+                type = PreferenceType.BUTTON_GROUP,
+                valueProvider = Supplier {
+                    ButtonGroupState(
+                            buttons = listOf(
+                                    Button(textResId = R.string.name),
+                                    Button(textResId = R.string.path_name)
+                            ),
+                            selectedIndex = if (UserInterfacePreferences.getPathSortNameDisplay() ==
+                                    UserInterfacePreferences.PATH_SORT_NAME_DISPLAY_PATH
+                            ) {
+                                1
+                            } else {
+                                0
+                            }
+                    )
+                },
+                onPreferenceAction = { view, _ ->
+                    val index = (view as FelicityButtonGroup).getSelectedIndex()
+                    UserInterfacePreferences.setPathSortNameDisplay(
+                            if (index == 1) {
+                                UserInterfacePreferences.PATH_SORT_NAME_DISPLAY_PATH
+                            } else {
+                                UserInterfacePreferences.PATH_SORT_NAME_DISPLAY_NAME
+                            })
+                }
+        )
+
+        preferences.add(pathSortNameDisplay)
         preferences.add(miniPlayerHeader)
         preferences.add(miniplayerWidth)
         preferences.add(marginAroundMiniplayerToggle)

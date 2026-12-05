@@ -195,6 +195,9 @@ abstract class BasePageFragment : MediaFragment() {
         if (key == UserInterfacePreferences.SONG_LIST_SCROLL_STYLE) {
             applyPageAlphabetBar()
         }
+        if (key == UserInterfacePreferences.PATH_SORT_NAME_DISPLAY) {
+            pageAdapter?.notifyItemRangeChanged(0, pageAdapter?.itemCount ?: 0)
+        }
     }
 
     /**
@@ -366,7 +369,13 @@ abstract class BasePageFragment : MediaFragment() {
                 PageSpacingItemDecoration(horPad, AppearancePreferences.getListSpacing().toInt()))
 
         if (pageAdapter == null) {
-            pageAdapter = PageAdapter(data, pageType, pageKey) { key -> pageProgressRepository.get(key) }
+            pageAdapter = PageAdapter(
+                    data = data,
+                    pageType = pageType,
+                    pageKey = pageKey,
+                    progressProvider = { key -> pageProgressRepository.get(key) },
+                    songSortFieldProvider = { pageSongSortField() }
+            )
             pageAdapter?.updateProgress(latestProgress)
             pageRecyclerView.adapter = pageAdapter
             setupAdapterCallbacks()
