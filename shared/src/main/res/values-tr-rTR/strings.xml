@@ -649,4 +649,7 @@
     <string name="shuffle_scope_title">Şarkılar Karıştırılsın mı?</string>
     <string name="shuffle_this_folder_only">Yalnızca Bu Klasör</string>
     <string name="years">Yıllar</string>
+    <string name="path_name">Yol Adı</string>
+    <string name="path_sort_name_display">Yola Göre Sıralandığında Şarkı Adı</string>
+    <string name="path_sort_name_display_summary">Liste yola göre sıralandığında etiket başlığı veya dosya adı gösterilir.</string>
 </resources>

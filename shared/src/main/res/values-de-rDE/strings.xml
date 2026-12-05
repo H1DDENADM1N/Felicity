@@ -649,4 +649,7 @@
     <string name="shuffle_scope_title">Songs zufällig wiedergeben?</string>
     <string name="shuffle_this_folder_only">Nur dieser Ordner</string>
     <string name="years">Jahre</string>
+    <string name="path_name">Pfadname</string>
+    <string name="path_sort_name_display">Songname bei Sortierung nach Pfad</string>
+    <string name="path_sort_name_display_summary">Wenn die Liste nach Pfad sortiert ist, wird der Tag-Titel oder der Dateiname angezeigt.</string>
 </resources>

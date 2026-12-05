@@ -647,4 +647,7 @@
     <string name="shuffle_scope_title">پخش تصادفی آهنگ‌ها؟</string>
     <string name="shuffle_this_folder_only">فقط همین پوشه</string>
     <string name="years">سال‌ها</string>
+    <string name="path_name">نام مسیر</string>
+    <string name="path_sort_name_display">نام آهنگ هنگام مرتب‌سازی بر اساس مسیر</string>
+    <string name="path_sort_name_display_summary">وقتی فهرست بر اساس مسیر مرتب می‌شود، عنوان برچسب یا نام فایل نمایش داده می‌شود.</string>
 </resources>

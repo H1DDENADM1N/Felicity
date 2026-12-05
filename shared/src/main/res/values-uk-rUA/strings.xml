@@ -649,4 +649,7 @@
     <string name="shuffle_scope_title">Перемішати пісні?</string>
     <string name="shuffle_this_folder_only">Лише ця тека</string>
     <string name="years">Роки</string>
+    <string name="path_name">Назва шляху</string>
+    <string name="path_sort_name_display">Назва пісні при сортуванні за шляхом</string>
+    <string name="path_sort_name_display_summary">Коли список відсортовано за шляхом, відображається назва з теґу або ім\'я файлу.</string>
 </resources>

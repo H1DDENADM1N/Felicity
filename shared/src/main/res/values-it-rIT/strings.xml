@@ -649,4 +649,7 @@
     <string name="shuffle_scope_title">Riprodurre i brani in modo casuale?</string>
     <string name="shuffle_this_folder_only">Solo questa cartella</string>
     <string name="years">Anni</string>
+    <string name="path_name">Nome del percorso</string>
+    <string name="path_sort_name_display">Nome del brano con ordinamento per percorso</string>
+    <string name="path_sort_name_display_summary">Quando la lista è ordinata per percorso, mostra il titolo del tag o il nome del file.</string>
 </resources>
