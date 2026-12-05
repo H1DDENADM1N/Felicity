@@ -6,6 +6,7 @@ import app.simple.felicity.constants.CommonPreferencesConstants
 import app.simple.felicity.preferences.SongsPreferences
 import app.simple.felicity.preferences.UserInterfacePreferences
 import app.simple.felicity.repository.models.Audio
+import app.simple.felicity.repository.utils.NaturalOrder
 import app.simple.felicity.shared.R
 import app.simple.felicity.shared.utils.AlphabetIndex
 
@@ -39,8 +40,8 @@ object SongSort {
                 else -> this
             }
             CommonPreferencesConstants.BY_PATH -> when (SongsPreferences.getSortingStyle()) {
-                CommonPreferencesConstants.ASCENDING -> sortedBy { it.uri?.lowercase() }
-                CommonPreferencesConstants.DESCENDING -> sortedByDescending { it.uri?.lowercase() }
+                CommonPreferencesConstants.ASCENDING -> sortedWith(compareBy(NaturalOrder) { it.uri ?: "" })
+                CommonPreferencesConstants.DESCENDING -> sortedWith(compareByDescending(NaturalOrder) { it.uri ?: "" })
                 else -> this
             }
             CommonPreferencesConstants.BY_DATE_ADDED -> when (SongsPreferences.getSortingStyle()) {
