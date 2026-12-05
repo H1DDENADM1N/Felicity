@@ -53,6 +53,32 @@ Write-Output "JAVA_HOME = $Jdk"
 $steps = @()
 $fail = $false
 
+# --- preflight ------------------------------------------------------------------------------------
+# This layer replays one specific historical merge order, pinned to a base commit and three PR
+# branches. Once those PRs are merged and their branches deleted, the refs disappear and the
+# rehearsal has nothing left to replay. That is a skip, not a regression: emitting FAIL on every
+# full run would train everyone to ignore L1.
+$missingRefs = @()
+foreach ($ref in @($BaseSha, $Pr222Ref, $Pr223Ref, $Pr225Ref)) {
+    $null = git rev-parse --verify --quiet "$ref^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0) { $missingRefs += $ref }
+}
+if ($missingRefs.Count -gt 0) {
+    Write-Output "=== L1 preflight ==="
+    foreach ($m in $missingRefs) { Write-Output "  missing ref: $m" }
+    Write-Output ""
+    Write-Output "SKIP  the merge rehearsal is pinned to refs that do not exist in this clone:"
+    Write-Output "      $($missingRefs -join ', ')"
+    Write-Output "      Nothing to rehearse once the PR branches are merged and deleted. The compile gate"
+    Write-Output "      this layer also runs is already covered by the U layer (which compiles every module"
+    Write-Output "      as a side effect of running its tests)."
+    Write-Output "      To replay a different sequence, pass -BaseSha / -Pr222Ref / -Pr223Ref / -Pr225Ref."
+    $skipLines = @("L1 OVERALL: SKIPPED  (missing refs: $($missingRefs -join ', '))")
+    $skipLines | Set-Content -Path (Join-Path $OutDir "l1-merge-check.txt")
+    $skipLines | ForEach-Object { Write-Output $_ }
+    exit 0
+}
+
 # The rehearsal makes throwaway merge commits, so it must not depend on the machine having a git
 # identity configured (a fresh CI clone has none). Pass one explicitly to every commit-producing
 # call instead of mutating the user's config.

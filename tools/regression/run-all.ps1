@@ -15,6 +15,10 @@
                        + L3 #224 rapid-skip ANR (3 x 300 @200 ms, ~10 min)
                        + L4 behaviour checklist (~5 min)
 
+      -Coverage        adds layer C (Kover line/branch coverage). Off by default in both profiles:
+                       it re-runs the unit tests under the coverage agent, so it roughly doubles
+                       the cost of U.
+
     Why the split: U and I are deterministic and cheap, and they cover everything that can
     regress in ordinary work. L2/L3 are long-running reproductions of two specific issues (#213
     OOM, #224 ANR); they take most of an hour and are only meaningful when you are working on
@@ -22,6 +26,17 @@
 
     Evidence lands under dist/regression/<RunId>/ (gitignored). Nothing is read from dist/ -
     the fixtures the self-test needs ship in tools/regression/fixtures.
+
+    Verdicts. Each layer ends with "<LAYER> OVERALL: PASS|FAIL|PARTIAL|SKIPPED" and that word, not
+    the exit code, decides the row in the report:
+
+      PASS      ran, everything it claims to cover was verified
+      FAIL      ran and found a regression
+      PARTIAL   ran, but part of it was never exercised (unattended L4 leaves the human items
+                SKIPPED; a release APK that could not be built) - explicitly *not* a pass
+      SKIPPED   could not run at all (pinned git refs gone, layer disabled by a -Skip switch)
+
+    Exit codes: 0 = PASS, 2 = PARTIAL, 1 = FAIL.
 
 .EXAMPLE
     pwsh -File tools/regression/run-all.ps1                  # quick, ~4 min
@@ -43,6 +58,7 @@ param(
     [switch]$SkipL3,
     [switch]$SkipL4,
     [switch]$InteractiveL4,
+    [switch]$Coverage,
     [int]$L2Rounds = 3,
     [int]$L3Rounds = 3,
     [int]$L2Iterations = 200,
@@ -93,6 +109,25 @@ function Invoke-Step {
 
 # --- report ---------------------------------------------------------------------------------------
 
+function Get-OverallVerdict {
+    # Every runner ends with "<LAYER> OVERALL: PASS|FAIL|PARTIAL|SKIPPED". That word is the
+    # authority, not the exit code: an exit code cannot distinguish "ran and passed" from "could
+    # not run at all" (SKIPPED) or "ran, but part of it was never exercised" (PARTIAL). Reading the
+    # word is also what makes -ReportOnly agree with a live run, since both end up parsing text.
+    #
+    # Two details matter:
+    #  - the layer token is required, because tools that the layers call print a bare
+    #    "OVERALL: ..." line of their own (stress-next-213.ps1 does, and selftest.ps1 echoes it
+    #    while replaying the un-fixed baseline, where FAIL is the *expected* result);
+    #  - the last match wins, because a layer's own verdict is printed after whatever it wrapped.
+    param([string]$Text, [int]$ExitCode = 0)
+    if ($null -eq $Text) { $Text = "" }
+    $all = [regex]::Matches($Text, '(?m)^\s*[A-Za-z][A-Za-z0-9]*\s+OVERALL:\s*(PASS|FAIL|PARTIAL|SKIPPED)\b')
+    if ($all.Count -gt 0) { return $all[$all.Count - 1].Groups[1].Value }
+    # No verdict line at all: the layer died before it could judge itself.
+    return $(if ($ExitCode -eq 0) { "PASS" } else { "FAIL" })
+}
+
 function Get-VerdictFromEvidence {
     # Rebuild the report from what is on disk, without touching the device. Used by -ReportOnly so
     # a single re-run layer does not force a repeat of the others, and so the report can never
@@ -101,21 +136,25 @@ function Get-VerdictFromEvidence {
     $found = @()
 
     $map = @(
-        @{ File = "s0-selftest.txt"; Layer = "S0"; Name = "harness self-test (offline)"; Pattern = 'SELFTEST OVERALL: PASS' },
-        @{ File = "u-unit-console.txt"; Layer = "U"; Name = "JVM unit tests (all modules)"; Pattern = 'UNIT OVERALL: PASS' },
-        @{ File = "i-instrumented-console.txt"; Layer = "I"; Name = "instrumented tests (music, engine, shared)"; Pattern = 'INSTRUMENTED OVERALL: PASS' },
-        @{ File = "l1/l1-merge-check.txt"; Layer = "L1"; Name = "merge #222->#223->#225 + 4-module compile"; Pattern = 'L1 OVERALL: PASS' },
-        @{ File = "l2/l2-summary.txt"; Layer = "L2"; Name = "stress #213"; Pattern = 'L2 OVERALL: PASS' },
-        @{ File = "l3/l3-summary.txt"; Layer = "L3"; Name = "rapid-skip #224"; Pattern = 'L3 OVERALL: PASS' },
-        @{ File = "l4/l4-results.md"; Layer = "L4"; Name = "behaviour checklist"; Pattern = 'L4 OVERALL: FAIL' }
+        @{ File = "s0-selftest.txt"; Layer = "S0"; Name = "harness self-test (offline)" },
+        @{ File = "u-unit-console.txt"; Layer = "U"; Name = "JVM unit tests (all modules)" },
+        @{ File = "i-instrumented-console.txt"; Layer = "I"; Name = "instrumented tests (music, engine, shared)" },
+        @{ File = "l1/l1-merge-check.txt"; Layer = "L1"; Name = "merge #222->#223->#225 + 4-module compile" },
+        @{ File = "l2/l2-summary.txt"; Layer = "L2"; Name = "stress #213" },
+        @{ File = "l3/l3-summary.txt"; Layer = "L3"; Name = "rapid-skip #224" },
+        @{ File = "l4/l4-results.md"; Layer = "L4"; Name = "behaviour checklist" },
+        @{ File = "coverage/coverage.md"; Layer = "C"; Name = "line/branch coverage (no threshold)" }
     )
     foreach ($entry in $map) {
         $path = Join-Path $Root $entry.File
         if (-not (Test-Path $path)) { continue }
         $text = Get-Content $path -Raw
-        # L4 writes "L4 OVERALL: FAIL" only on failure, so its pattern is inverted.
-        $pass = if ($entry.Layer -eq "L4") { -not ($text -match $entry.Pattern) } else { $text -match $entry.Pattern }
-        $found += [pscustomobject]@{ Layer = $entry.Layer; Name = $entry.Name; Verdict = $(if ($pass) { "PASS" } else { "FAIL" }); Evidence = $path }
+        $found += [pscustomobject]@{
+            Layer    = $entry.Layer
+            Name     = $entry.Name
+            Verdict  = (Get-OverallVerdict -Text $text)
+            Evidence = $path
+        }
     }
     $apkDir = Join-Path $Root "apks"
     if ((Test-Path $apkDir) -and @(Get-ChildItem $apkDir -Filter "*.apk" -ErrorAction SilentlyContinue).Count -gt 0) {
@@ -128,6 +167,11 @@ function Write-Report {
     param($ResultRows, [string]$ProfileName)
     $failCount = @($ResultRows | Where-Object { $_.Verdict -eq "FAIL" }).Count
     $skipCount = @($ResultRows | Where-Object { $_.Verdict -eq "SKIPPED" }).Count
+    $partialCount = @($ResultRows | Where-Object { $_.Verdict -eq "PARTIAL" }).Count
+    # A PARTIAL layer is not a pass: part of it was never exercised (unattended L4, or the release
+    # APK was skipped because its build script is not in the repo). Reporting that as PASS is how a
+    # suite lies to you, so it gets its own word and its own exit code.
+    $overall = if ($failCount -gt 0) { "FAIL" } elseif ($partialCount -gt 0) { "PARTIAL" } else { "PASS" }
 
     $lines = New-Object System.Collections.Generic.List[string]
     $lines.Add("# Felicity regression run - $RunId")
@@ -144,7 +188,14 @@ function Write-Report {
         $lines.Add(("| {0} | {1} | **{2}** | {3} |" -f $r.Layer, $r.Name, $r.Verdict, $ev))
     }
     $lines.Add("")
-    $lines.Add("OVERALL: **$(if ($failCount -gt 0) { 'FAIL' } else { 'PASS' })**  (failures=$failCount, skipped=$skipCount)")
+    $lines.Add("OVERALL: **$overall**  (failures=$failCount, partial=$partialCount, skipped=$skipCount)")
+    if ($partialCount -gt 0) {
+        $lines.Add("")
+        $lines.Add("PARTIAL layers ran but did not verify everything they claim to cover:")
+        foreach ($r in ($ResultRows | Where-Object { $_.Verdict -eq "PARTIAL" })) {
+            $lines.Add("- **$($r.Layer)** $($r.Name)")
+        }
+    }
     if ($ProfileName -eq "quick") {
         $lines.Add("")
         $lines.Add("Long layers (L1/L2/L3/L4) are not part of the quick profile; run with ``-Profile full``.")
@@ -156,14 +207,23 @@ function Write-Report {
     Write-Output "================== SUMMARY =================="
     $lines | ForEach-Object { Write-Output $_ }
     Write-Output "report: $report"
-    $script:ReportFailCount = $failCount
+    $script:ReportVerdict = $overall
+}
+
+function Get-ExitCodeForVerdict {
+    param([string]$Verdict)
+    switch ($Verdict) {
+        "PASS" { return 0 }
+        "PARTIAL" { return 2 }
+        default { return 1 }
+    }
 }
 
 if ($ReportOnly) {
     $evidenceRows = Get-VerdictFromEvidence -Root $OutRoot
     if (-not $evidenceRows) { throw "No layer evidence under $OutRoot - nothing to report." }
     Write-Report $evidenceRows $Profile
-    exit $(if ($script:ReportFailCount -gt 0) { 1 } else { 0 })
+    exit (Get-ExitCodeForVerdict $script:ReportVerdict)
 }
 
 Write-Output "regression run $RunId  (profile: $Profile)"
@@ -182,7 +242,7 @@ if (-not $SkipS0) {
         $code = $LASTEXITCODE
         $out | Set-Content $log
         Write-Output $out
-        Add-Result "S0" "harness self-test (judge can fail on old evidence)" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) $log
+        Add-Result "S0" "harness self-test (judge can fail on old evidence)" (Get-OverallVerdict -Text $out -ExitCode $code) $log
     }
 } else { Add-Result "S0" "harness self-test" "SKIPPED" "" }
 
@@ -194,9 +254,23 @@ if (-not $SkipU) {
         $code = $LASTEXITCODE
         $out | Set-Content $log
         Write-Output $out
-        Add-Result "U" "JVM unit tests (9 modules)" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) $log
+        Add-Result "U" "JVM unit tests (9 modules)" (Get-OverallVerdict -Text $out -ExitCode $code) $log
     }
 } else { Add-Result "U" "JVM unit tests" "SKIPPED" "" }
+
+# --- C: coverage (opt-in, re-runs the unit tests under the Kover agent) ------------------------------
+# Not part of either profile: it costs about what U costs again, and a number nobody acts on is not
+# worth that on every run. -Coverage adds it when you are about to argue about test investment.
+if ($Coverage) {
+    Invoke-Step -Layer "C" -Name "coverage (Kover)" {
+        $covDir = Join-Path $OutRoot "coverage"
+        $out = (& (Join-Path $PSScriptRoot "coverage.ps1") -OutDir $covDir 2>&1 | Out-String)
+        $code = $LASTEXITCODE
+        $out | Set-Content (Join-Path $OutRoot "c-coverage-console.txt")
+        Write-Output $out
+        Add-Result "C" "line/branch coverage (no threshold)" (Get-OverallVerdict -Text $out -ExitCode $code) (Join-Path $covDir "coverage.md")
+    }
+} else { Add-Result "C" "coverage" "SKIPPED" "" }
 
 # --- I: instrumented tests ---------------------------------------------------------------------------
 if (-not $SkipI) {
@@ -206,7 +280,7 @@ if (-not $SkipI) {
         $code = $LASTEXITCODE
         $out | Set-Content $log
         Write-Output $out
-        Add-Result "I" "instrumented (6 classes, 31 cases)" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) $log
+        Add-Result "I" "instrumented (6 classes, 31 cases)" (Get-OverallVerdict -Text $out -ExitCode $code) $log
     }
 } else { Add-Result "I" "instrumented tests" "SKIPPED" "" }
 
@@ -219,15 +293,18 @@ if ($doFull -and -not $SkipL1) {
         $code = $LASTEXITCODE
         $out | Set-Content $log
         Write-Output $out
-        Add-Result "L1" "merge #222->#223->#225 + 4-module compile" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) (Join-Path $l1dir "l1-merge-check.txt")
+        Add-Result "L1" "merge #222->#223->#225 + 4-module compile" (Get-OverallVerdict -Text $out -ExitCode $code) (Join-Path $l1dir "l1-merge-check.txt")
     }
 } else { Add-Result "L1" "merge/compile gate" "SKIPPED" "" }
 
 $apkDir = Join-Path $OutRoot "apks"
 if ($doFull -and -not $SkipBuild) {
     Invoke-Step -Layer "B" -Name "build test APKs (release + debug)" {
-        & (Join-Path $PSScriptRoot "build-test-apks.ps1") -Variant both -OutDir $apkDir
-        Add-Result "B" "release + debug APKs from HEAD" $(if ($LASTEXITCODE -eq 0) { "PASS" } else { "FAIL" }) $apkDir
+        $out = (& (Join-Path $PSScriptRoot "build-test-apks.ps1") -Variant both -OutDir $apkDir 2>&1 | Out-String)
+        $code = $LASTEXITCODE
+        $out | Set-Content (Join-Path $OutRoot "b-build-console.txt")
+        Write-Output $out
+        Add-Result "B" "APKs from HEAD" (Get-OverallVerdict -Text $out -ExitCode $code) $apkDir
     }
 } else { Add-Result "B" "build APKs" "SKIPPED" "" }
 
@@ -246,7 +323,7 @@ if ($doFull -and -not $SkipL2) {
         $code = $LASTEXITCODE
         $out | Set-Content (Join-Path $OutRoot "l2-console.txt")
         Write-Output $out
-        Add-Result "L2" "stress #213 ($L2Rounds x $L2Iterations @2500ms)" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) $l2dir
+        Add-Result "L2" "stress #213 ($L2Rounds x $L2Iterations @2500ms)" (Get-OverallVerdict -Text $out -ExitCode $code) $l2dir
     }
 } else { Add-Result "L2" "stress #213" "SKIPPED" "" }
 
@@ -259,7 +336,7 @@ if ($doFull -and -not $SkipL3) {
         $code = $LASTEXITCODE
         $out | Set-Content (Join-Path $OutRoot "l3-console.txt")
         Write-Output $out
-        Add-Result "L3" "rapid-skip #224 ($L3Rounds x $L3Iterations @200ms)" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) $l3dir
+        Add-Result "L3" "rapid-skip #224 ($L3Rounds x $L3Iterations @200ms)" (Get-OverallVerdict -Text $out -ExitCode $code) $l3dir
     }
 } else { Add-Result "L3" "rapid-skip #224" "SKIPPED" "" }
 
@@ -273,9 +350,9 @@ if ($doFull -and -not $SkipL4) {
         $out | Set-Content (Join-Path $OutRoot "l4-console.txt")
         Write-Output $out
         $note = if ($InteractiveL4) { "" } else { " (unattended)" }
-        Add-Result "L4" "behaviour checklist$note" $(if ($code -eq 0) { "PASS" } else { "FAIL" }) (Join-Path $l4dir "l4-results.md")
+        Add-Result "L4" "behaviour checklist$note" (Get-OverallVerdict -Text $out -ExitCode $code) (Join-Path $l4dir "l4-results.md")
     }
 } else { Add-Result "L4" "behaviour checklist" "SKIPPED" "" }
 
 Write-Report $rows $Profile
-exit $(if ($script:ReportFailCount -gt 0) { 1 } else { 0 })
+exit (Get-ExitCodeForVerdict $script:ReportVerdict)

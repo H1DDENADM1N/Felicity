@@ -13,7 +13,9 @@ in `fixtures/`. Evidence is *written* to `dist/regression/<RunId>/`.
 ## What is tested
 
 **JVM unit tests - 307 cases, 9 modules.** Every module that has a `src/test` source set is run,
-including the three CI never touches (`theme`, `milkdrop`, `preferences`).
+including the three CI never touches (`theme`, `milkdrop`, `preferences`). Nine of the 307 are the
+Android Studio `assertEquals(4, 2 + 2)` template stubs, one per module, so the count that carries
+real assertions is **298**.
 
 | module | tests | module | tests |
 | --- | --- | --- | --- |
@@ -23,7 +25,9 @@ including the three CI never touches (`theme`, `milkdrop`, `preferences`).
 | decorations | 57 | music | 14 |
 | engine | 49 | | |
 
-**Instrumented tests - 31 cases, 6 classes.** Eight further `ExampleInstrumentedTest` files exist
+`theme` and `milkdrop` have nothing but the stub - treat their 1 as 0 when reasoning about coverage.
+
+**Instrumented tests - 31 cases, 6 classes.** Nine further `ExampleInstrumentedTest` files exist
 (one per module); they are the Android Studio template stub asserting only the package name, so
 they are deliberately not run - they cannot catch a regression.
 
@@ -35,6 +39,13 @@ they are deliberately not run - they cannot catch a regression.
 | music | `AudioDatabaseMigrationTest` | 2 | schema migration |
 | engine | `NativeResamplerInstrumentedTest` | 5 | resampler rate/gain/silence/lazy release |
 | shared | `AlphabetIndexInstrumentedTest` | 9 | alphabet index bar |
+
+**Coverage - measured, not inferred (`-Coverage`).** Kover is applied in `common.gradle`;
+`coverage.ps1` runs it and reports line/branch per module. There is deliberately no threshold - a
+number nobody agreed on gets ignored or blocks work for the wrong reason. The baseline when this
+was added: **5.6% line / 3.7% branch** over 76,330 executable lines, dominated by UI code that no
+host-side test can reach. Read it per class, not in aggregate: `LrcParser` 98%, `PcmEndian` 96%,
+`AiffExtractor` 60%, `MusicHttpServer` 44%, `FelicityPlayerService` 0%.
 
 **Issue reproductions (full profile only).** Long, device-only, and specific to two fixes:
 
@@ -51,6 +62,7 @@ they are deliberately not run - they cannot catch a regression.
 | --- | --- | --- |
 | `quick` (default) | S0 harness self-test, U unit, I instrumented | ~2 min |
 | `full` | quick + L1, B build, L2, L3, L4 | ~1 h |
+| `-Coverage` | adds C (Kover line/branch coverage) to either profile | +1 x U |
 
 The split is deliberate: U and I are deterministic and cheap and cover ordinary work. L2/L3 are
 hour-long reproductions of #213/#224 and only mean something when you are touching those code
@@ -64,6 +76,7 @@ tools/regression/
   selftest.ps1             S0: offline self-test of the harness itself (no device)
   run-unit-tests.ps1       U: JVM tests for every module, judged from the JUnit XML
   run-instrumented.ps1     I: on-device tests via `adb shell am instrument`
+  coverage.ps1             C: Kover line/branch coverage per module (opt-in via -Coverage)
   run-l1-merge-check.ps1   L1: merge-order rehearsal + compile gate
   build-test-apks.ps1      B: release + debug APKs from HEAD (debug-signed)
   run-l2-stress.ps1        L2: orchestrates the #213 rounds
@@ -88,22 +101,42 @@ tools/regression/
 
 ## Judging
 
+Every layer ends with `<LAYER> OVERALL: PASS|FAIL|PARTIAL|SKIPPED`, and that word - not the exit
+code - decides its row in `REPORT.md`. `run-all.ps1` exits 0 for PASS, 2 for PARTIAL, 1 for FAIL.
+
+- **PASS** ran and verified everything the layer claims to cover.
+- **FAIL** ran and found a regression.
+- **PARTIAL** ran, but part of it was never exercised. Unattended L4 is always PARTIAL: it drives
+  the four automatable items and marks the six that need ears/eyes SKIPPED. A release APK that
+  could not be built is PARTIAL too. Calling either of those PASS would certify something nobody
+  looked at.
+- **SKIPPED** could not run at all - the pinned refs are gone (L1), or a `-Skip*` switch was used.
+
+Layer specifics:
+
 - **U** reads the JUnit XML (`build/test-results/**/TEST-*.xml`), not Gradle's exit code, so a
   module that fails to build is distinguished from one with no tests.
 - **I** uses `adb shell am instrument` directly. Gradle's `connectedAndroidTest` is avoided on
   purpose: on AGP 9.4.1 the UTP runner reports "There were failing tests" even when every case
   passes, so its exit status cannot be trusted.
+- **B** builds the release APK through `build-release.sh`. That script is **not tracked by this
+  repository** (it is in `.git/info/exclude`), so a fresh clone gets `SKIP release APK` and a
+  PARTIAL verdict instead of an aborted run. The debug APK still covers L3/L4; L2 needs a release
+  build, so it will run against whatever is installed and say so.
 - **S0** proves the harness itself still works: every `.ps1` parses, `anr-summarize.py` compiles,
   the L3 console parser handles both an all-pass and a gate-fail console, and the L2 judge is
   replayed against `fixtures/` - the un-fixed baseline must be judged **FAIL** and the fixed run
   **PASS**. A judge that cannot fail on old evidence proves nothing.
+- **L1** is pinned to `f95fec00` plus three PR branches. Once those branches are merged and
+  deleted the preflight finds the refs missing and reports SKIPPED rather than failing every full
+  run; the compile gate it also runs is already covered by U.
 - **L2** hard gates per round: stable PID, 0 `OutOfMemoryError`, 0 `FATAL EXCEPTION`,
   `DIAG restore == 0`, `DIAG fallback <= 1`, native growth <= 60 MB, Java heap peak <= 350 MB, no
   new app tombstone. PSS sawtooth and the 196 MB native peak are SOFT warnings.
 - **L3** hard gates per round: `ANR = 0`, same PID, and a track-advance gate (the presses must
   actually have moved the queue, otherwise the run measured nothing). `VmHWM <= 800 MB` is the
   stretch goal, never a gate.
-- **L4** unattended runs mark the six human items SKIPPED rather than PASS.
+- **L4** unattended runs mark the six human items SKIPPED and the layer PARTIAL, never PASS.
 
 ## Notes
 
@@ -118,6 +151,9 @@ tools/regression/
   comparison instead of a pass.
 - The `full` profile calls the repo's `build-release.sh` for the release APK (R8 + zipalign +
   debug-key signing). That is the canonical release build; duplicating its signing logic here
-  would create a second source of truth.
+  would create a second source of truth. **The script itself is not tracked** (`.git/info/exclude`
+  lists it), so a fresh clone skips the release APK and reports B as PARTIAL - restore the file
+  before a release run.
 - `-ReportOnly` rebuilds `REPORT.md` from the evidence already on disk (no device, no build), so
-  fixing one layer does not force a repeat of the others.
+  fixing one layer does not force a repeat of the others. It parses the same `OVERALL:` lines as a
+  live run, so the rebuilt report cannot disagree with the evidence.

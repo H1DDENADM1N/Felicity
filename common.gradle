@@ -3,6 +3,7 @@
 
 // Only Project and Settings build scripts can contain plugins {} blocks
 apply plugin: 'com.google.devtools.ksp'
+apply plugin: 'org.jetbrains.kotlinx.kover'
 
 ext {
     // Common declarations goes here

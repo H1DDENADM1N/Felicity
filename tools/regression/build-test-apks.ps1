@@ -12,6 +12,13 @@
     Both variants are debug-signed with the same key, so `adb install -r` can switch between
     them without uninstalling (data and the 1564-item queue survive).
 
+    build-release.sh is not tracked by this repository (it is listed in .git/info/exclude), so a
+    fresh clone has no way to produce the release APK. That is a skip, not a failure: this script
+    reports PARTIAL and lets the debug build continue instead of aborting the whole full profile.
+
+    Exit codes: 0 = everything requested was built, 1 = a build that was attempted failed,
+                2 = something requested was skipped (see the SKIP lines).
+
 .EXAMPLE
     pwsh -File tools/regression/build-test-apks.ps1 -Variant both -OutDir dist/regression/apks
 #>
@@ -36,19 +43,31 @@ if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Force -Path $OutDi
 $sha = (git rev-parse --short HEAD).Trim()
 
 $built = @()
+$skipped = @()
 
 if ($Variant -in @("release", "both")) {
     Write-Output ""
-    Write-Output "=== foss release (build-release.sh: R8 + zipalign + debug-key sign) ==="
-    bash build-release.sh 2>&1 | Tee-Object -Variable relLog | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        ($relLog -join "`n") | Set-Content (Join-Path $OutDir "build-release-fail.log")
-        throw "release build failed (log: $(Join-Path $OutDir 'build-release-fail.log'))"
+    $releaseScript = Join-Path $repoRoot "build-release.sh"
+    if (-not (Test-Path $releaseScript)) {
+        # Not a build failure - the script simply is not part of the repository.
+        $why = "build-release.sh is not present in this checkout"
+        $skipped += "release APK: $why"
+        Write-Output "SKIP  release APK - $why"
+        Write-Output "      The canonical release build (R8 + zipalign + debug-key sign) lives in that"
+        Write-Output "      script, and this repository does not track it (.git/info/exclude lists it)."
+        Write-Output "      Restore the file to build the release APK; the debug APK still covers L3/L4."
+    } else {
+        Write-Output "=== foss release (build-release.sh: R8 + zipalign + debug-key sign) ==="
+        bash build-release.sh 2>&1 | Tee-Object -Variable relLog | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            ($relLog -join "`n") | Set-Content (Join-Path $OutDir "build-release-fail.log")
+            throw "release build failed (log: $(Join-Path $OutDir 'build-release-fail.log'))"
+        }
+        $src = "music/build/outputs/apk/foss/release/music-foss-release-signed.apk"
+        $dst = Join-Path $OutDir ("felicity-regression-{0}-release.apk" -f $sha)
+        Copy-Item $src $dst -Force
+        $built += $dst
     }
-    $src = "music/build/outputs/apk/foss/release/music-foss-release-signed.apk"
-    $dst = Join-Path $OutDir ("felicity-regression-{0}-release.apk" -f $sha)
-    Copy-Item $src $dst -Force
-    $built += $dst
 }
 
 if ($Variant -in @("debug", "both")) {
@@ -74,3 +93,10 @@ foreach ($apk in $built) {
 }
 Write-Output ""
 Write-Output "install with: adb install -r <apk>"
+
+# The verdict word is what run-all.ps1 reads; the exit code mirrors it for direct use.
+$verdict = if ($skipped.Count -gt 0) { "PARTIAL" } elseif ($built.Count -eq 0) { "SKIPPED" } else { "PASS" }
+Write-Output ""
+Write-Output ("B OVERALL: {0}  (built={1}, skipped={2})" -f $verdict, $built.Count, $skipped.Count)
+foreach ($s in $skipped) { Write-Output "  skipped: $s" }
+exit $(switch ($verdict) { "PASS" { 0 } "PARTIAL" { 2 } default { 2 } })

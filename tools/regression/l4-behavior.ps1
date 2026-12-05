@@ -274,8 +274,16 @@ foreach ($r in $results) {
     $md += ("| {0} | {1} | {2} | {3} | {4} |" -f $r.Item, $r.Name, $r.Verdict, $r.Evidence, $r.Note)
 }
 $failCount = @($results | Where-Object { $_.Verdict -eq "FAIL" }).Count
+$skipCount = @($results | Where-Object { $_.Verdict -eq "SKIPPED" }).Count
+# PASS means all ten items were actually checked. An unattended run leaves the six human items
+# SKIPPED, and calling that PASS is how a checklist ends up certifying nothing - so it is PARTIAL.
+$overall = if ($failCount -gt 0) { "FAIL" } elseif ($skipCount -gt 0) { "PARTIAL" } else { "PASS" }
 $md += ""
-$md += "L4 OVERALL: $(if ($failCount -eq 0) { 'PASS (no failures; SKIPPED items need a human pass)' } else { 'FAIL' })  (failures=$failCount)"
+$md += "L4 OVERALL: $overall  (failures=$failCount, skipped=$skipCount of $($results.Count))"
+if ($skipCount -gt 0) {
+    $md += ""
+    $md += "SKIPPED items were not verified. Re-run without ``-SkipInteractive`` (needs ears/eyes) before treating L4 as passed."
+}
 $md | Set-Content -Path (Join-Path $OutDir "l4-results.md")
 $md | ForEach-Object { Write-Output $_ }
-exit $(if ($failCount -eq 0) { 0 } else { 1 })
+exit $(switch ($overall) { "PASS" { 0 } "PARTIAL" { 2 } default { 1 } })
