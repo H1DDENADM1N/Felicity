@@ -47,7 +47,7 @@
             android:id="@+id/filter"
             android:layout_width="@dimen/button_size"
             android:layout_height="match_parent"
-            android:contentDescription="@string/filters"
+            android:contentDescription="@string/filter_search_results"
             android:src="@drawable/ic_filter" />
 
     </LinearLayout>
