@@ -5,6 +5,25 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.fragment.app.Fragment
 
+/**
+ * Pure transform rules for the swipe-down gesture, kept separate from [View] so they
+ * can be regression-tested on the JVM.
+ */
+internal object SwipeDownTransform {
+
+    /**
+     * Translation for a drag of [deltaY]. Only downward movement is honoured.
+     *
+     * The fragment root must keep its full size: scaling it exposes the container
+     * underneath along all four edges, and the anti-aliased boundary shows up as a
+     * thin bright hairline once the home screen has been restored behind the player.
+     */
+    fun translationY(deltaY: Float): Float = if (deltaY > 0f) deltaY else 0f
+
+    /** The root scale is deliberately pinned to identity; see [translationY]. */
+    const val SCALE = 1f
+}
+
 class SwipeDownToCloseListener(
         private val fragment: Fragment,
         private val view: View
@@ -18,6 +37,10 @@ class SwipeDownToCloseListener(
     override fun onTouch(v: View, event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
+                // A new gesture wins over an in-flight snap-back. Without cancelling it,
+                // the old animator keeps writing translationY and fights the drag.
+                view.animate().cancel()
+                resetTransform()
                 initialY = event.rawY
                 isDragging = true
                 return true
@@ -26,15 +49,13 @@ class SwipeDownToCloseListener(
                 if (!isDragging) return false
                 val deltaY = event.rawY - initialY
 
-                // Only allow swiping downwards
-                if (deltaY > 0) {
-                    view.translationY = deltaY
-
-                    // Add a slight scale effect for that "predictive" feel
-                    val scale = 1f - (deltaY / view.height) * 0.2f
-                    view.scaleX = scale
-                    view.scaleY = scale
-                }
+                // Only allow swiping downwards. Never scale the fragment root here:
+                // shrinking a full-screen view leaves the parent visible along all four
+                // edges, and the anti-aliased boundary shows up as a thin bright hairline
+                // once the home screen has been restored underneath (the pop is committed
+                // before the slide-out). Any sideways drift of the finger used to move the
+                // album-art pager as well, making that seam flash along the left/right edge.
+                view.translationY = SwipeDownTransform.translationY(deltaY)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -55,8 +76,8 @@ class SwipeDownToCloseListener(
                     // Threshold not met: Snap back to original position
                     view.animate()
                         .translationY(0f)
-                        .scaleX(1f)
-                        .scaleY(1f)
+                        .scaleX(SwipeDownTransform.SCALE)
+                        .scaleY(SwipeDownTransform.SCALE)
                         .setDuration(200)
                         .start()
                 }
@@ -64,6 +85,19 @@ class SwipeDownToCloseListener(
             }
         }
         return false
+    }
+
+    /**
+     * Restores the root to a full-screen, axis-aligned state.
+     *
+     * The dismiss gesture only ever moves the view vertically; any leftover scale or
+     * horizontal translation would expose the container behind the player and produce
+     * the bright edge seam this listener used to have.
+     */
+    private fun resetTransform() {
+        view.scaleX = SwipeDownTransform.SCALE
+        view.scaleY = SwipeDownTransform.SCALE
+        view.translationX = 0f
     }
 
     fun passOnTouchEvent(event: MotionEvent): Boolean {
@@ -85,6 +119,10 @@ class SwipeDownToCloseListener(
      */
     fun passExternalDrag(event: MotionEvent, gestureStartRawY: Float) {
         if (!isDragging) {
+            // The pager consumed ACTION_DOWN, so cancel any in-flight snap-back ourselves
+            // before bootstrapping this externally driven gesture.
+            view.animate().cancel()
+            resetTransform()
             initialY = gestureStartRawY
             isDragging = true
         }
@@ -99,7 +137,10 @@ class SwipeDownToCloseListener(
      * [app.simple.felicity.decorations.pager.FelicityPager.OnVerticalDragListener.onVerticalDragEnd]
      * so that releasing the finger over the pager region correctly closes or restores the fragment.
      *
-     * @param finalRawY The raw screen Y coordinate at the moment the finger was lifted.
+     * @param finalRawY The **raw screen** Y coordinate at the moment the finger was lifted.
+     *                  Do not reconstruct it from the pager's local delta: once the root is
+     *                  translated the two coordinate spaces differ, which would inflate the
+     *                  delta and trigger a dismiss the user did not ask for.
      */
     fun endExternalDrag(finalRawY: Float) {
         isDragging = false
