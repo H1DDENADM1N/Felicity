@@ -20,7 +20,6 @@ object UserInterfacePreferences {
     const val PLAYER_INTERFACE = "player_interface_"
     const val IMMERSIVE_MODE = "immersive_mode"
 
-    private const val VOLUME_CONTROLS = "volume_controls"
     const val STACK_MEDIA_CONTROLS = "stack_media_controls"
     const val SHOW_FORWARD_REWIND_BUTTONS = "show_forward_rewind_buttons"
     const val TIMER_POSITION = "timer_position"
@@ -51,12 +50,6 @@ object UserInterfacePreferences {
     const val TIMER_POSITION_TOP = 0
     const val TIMER_POSITION_CENTER = 1
     const val TIMER_POSITION_BOTTOM = 2
-
-    const val VOLUME_KNOB_POSITION = "volume_knob_position"
-
-    const val VOLUME_KNOB_POSITION_LEFT = 0
-    const val VOLUME_KNOB_POSITION_CENTER = 1
-    const val VOLUME_KNOB_POSITION_RIGHT = 2
 
     const val WEATHER_EFFECT = "weather_effect"
     const val WEATHER_EFFECT_OFF = 0
@@ -179,18 +172,6 @@ object UserInterfacePreferences {
             }
     }
 
-    fun isVolumeControls(): Boolean {
-        return getSharedPreferences()
-            .getBoolean(VOLUME_CONTROLS, true)
-    }
-
-    fun setVolumeControls(enabled: Boolean) {
-        getSharedPreferences()
-            .edit {
-                putBoolean(VOLUME_CONTROLS, enabled)
-            }
-    }
-
     fun isStackMediaControls(): Boolean {
         return getSharedPreferences()
             .getBoolean(STACK_MEDIA_CONTROLS, false)
@@ -224,18 +205,6 @@ object UserInterfacePreferences {
         getSharedPreferences()
             .edit {
                 putInt(TIMER_POSITION, position)
-            }
-    }
-
-    fun getVolumeKnobPosition(): Int {
-        return getSharedPreferences()
-            .getInt(VOLUME_KNOB_POSITION, VOLUME_KNOB_POSITION_CENTER)
-    }
-
-    fun setVolumeKnobPosition(position: Int) {
-        getSharedPreferences()
-            .edit {
-                putInt(VOLUME_KNOB_POSITION, position)
             }
     }
 

@@ -3,7 +3,7 @@ package app.simple.felicity.ui.preferences.sub
 import android.os.Bundle
 import android.provider.Settings
 import app.simple.felicity.R
-import app.simple.felicity.extensions.fragments.PreferenceFragment
+import app.simple.felicity.extensions.fragments.BasePreferenceFragment
 import app.simple.felicity.models.Preference
 import app.simple.felicity.preferences.StatusBarLyricsPreferences
 import app.simple.felicity.statusbar.StatusBarLyricsService
@@ -17,7 +17,7 @@ import app.simple.felicity.statusbar.StatusBarLyricsService
  *
  * @author Hamza417
  */
-class StatusBarLyrics : PreferenceFragment() {
+class StatusBarLyrics : BasePreferenceFragment() {
 
     override val titleRes: Int
         get() = R.string.status_bar_lyrics
