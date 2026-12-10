@@ -608,8 +608,6 @@
     <string name="summer">Estate</string>
     <string name="till_this_song">Fino a questo brano</string>
     <string name="tracers">Scie</string>
-    <string name="volume_knob_position">Posizione della manopola del volume</string>
-    <string name="volume_knob_position_summary">Cambia la posizione della manopola del volume.</string>
     <string name="wave">Onda</string>
     <string name="weather_effect">Effetto meteo</string>
     <string name="weather_effect_summary">Mostra un effetto meteo come la neve o le foglie autunnali sullo sfondo.</string>

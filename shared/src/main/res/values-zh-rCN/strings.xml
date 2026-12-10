@@ -615,8 +615,6 @@
     <string name="summer">夏天</string>
     <string name="till_this_song">直到本曲结束</string>
     <string name="tracers">拖尾</string>
-    <string name="volume_knob_position">音量旋钮位置</string>
-    <string name="volume_knob_position_summary">更改音量旋钮的位置。</string>
     <string name="wave">波浪</string>
     <string name="weather_effect">天气效果</string>
     <string name="weather_effect_summary">在背景显示下雪或落叶等天气效果。</string>

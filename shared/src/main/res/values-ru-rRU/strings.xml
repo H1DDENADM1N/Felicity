@@ -624,8 +624,6 @@
     <string name="summer">Лето</string>
     <string name="till_this_song">До конца этой песни</string>
     <string name="tracers">Следы</string>
-    <string name="volume_knob_position">Положение регулятора громкости</string>
-    <string name="volume_knob_position_summary">Изменить положение регулятора громкости.</string>
     <string name="wave">Волна</string>
     <string name="weather_effect">Погодный эффект</string>
     <string name="weather_effect_summary">Показывать погодный эффект, например снег или осенние листья, на фоне.</string>

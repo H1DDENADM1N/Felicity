@@ -633,8 +633,6 @@
     <string name="summer">Été</string>
     <string name="till_this_song">Jusqu\'à ce morceau</string>
     <string name="tracers">Traînées</string>
-    <string name="volume_knob_position">Position du bouton de volume</string>
-    <string name="volume_knob_position_summary">Modifier la position du bouton de volume.</string>
     <string name="wave">Vague</string>
     <string name="weather_effect">Effet météo</string>
     <string name="weather_effect_summary">Afficher un effet météo comme la neige ou les feuilles d\'automne en arrière-plan.</string>

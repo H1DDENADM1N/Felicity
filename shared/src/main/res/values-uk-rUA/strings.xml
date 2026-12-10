@@ -615,8 +615,6 @@
     <string name="summer">Літо</string>
     <string name="till_this_song">До кінця цієї пісні</string>
     <string name="tracers">Сліди</string>
-    <string name="volume_knob_position">Положення регулятора гучності</string>
-    <string name="volume_knob_position_summary">Змінити положення регулятора гучності.</string>
     <string name="wave">Хвиля</string>
     <string name="weather_effect">Погодний ефект</string>
     <string name="weather_effect_summary">Показувати погодний ефект, наприклад сніг або осіннє листя, на тлі.</string>

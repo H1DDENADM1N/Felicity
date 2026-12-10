@@ -12,17 +12,17 @@ in `fixtures/`. Evidence is *written* to `dist/regression/<RunId>/`.
 
 ## What is tested
 
-**JVM unit tests - 307 cases, 9 modules.** Every module that has a `src/test` source set is run,
-including the three CI never touches (`theme`, `milkdrop`, `preferences`). Nine of the 307 are the
+**JVM unit tests - 365 cases, 9 modules.** Every module that has a `src/test` source set is run,
+including the three CI never touches (`theme`, `milkdrop`, `preferences`). Nine of the 365 are the
 Android Studio `assertEquals(4, 2 + 2)` template stubs, one per module, so the count that carries
-real assertions is **298**.
+real assertions is **356**.
 
 | module | tests | module | tests |
 | --- | --- | --- | --- |
-| shared | 28 | preferences | 7 |
+| shared | 31 | preferences | 7 |
 | core | 12 | theme | 1 |
-| repository | 138 | milkdrop | 1 |
-| decorations | 57 | music | 14 |
+| repository | 155 | milkdrop | 1 |
+| decorations | 59 | music | 50 |
 | engine | 49 | | |
 
 `theme` and `milkdrop` have nothing but the stub - treat their 1 as 0 when reasoning about coverage.
@@ -154,6 +154,10 @@ Layer specifics:
   would create a second source of truth. **The script itself is not tracked** (`.git/info/exclude`
   lists it), so a fresh clone skips the release APK and reports B as PARTIAL - restore the file
   before a release run.
+- `shared`'s `StringResourceParityTest` reads `src/main/res/values*/` off disk and fails when a locale
+  defines a string key the default set does not. That is lint's `ExtraTranslation`, which is an error
+  severity but runs in no CI job; the upstream sync `abbc56cb` left 20 of them behind by deleting
+  `volume_knob_position` from `values/` and only from there.
 - `-ReportOnly` rebuilds `REPORT.md` from the evidence already on disk (no device, no build), so
   fixing one layer does not force a repeat of the others. It parses the same `OVERALL:` lines as a
   live run, so the rebuilt report cannot disagree with the evidence.

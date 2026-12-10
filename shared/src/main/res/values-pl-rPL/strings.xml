@@ -637,8 +637,6 @@
     <string name="summer">Lato</string>
     <string name="till_this_song">Do końca tego utworu</string>
     <string name="tracers">Ślady</string>
-    <string name="volume_knob_position">Położenie pokrętła głośności</string>
-    <string name="volume_knob_position_summary">Zmień położenie pokrętła głośności.</string>
     <string name="wave">Fala</string>
     <string name="weather_effect">Efekt pogodowy</string>
     <string name="weather_effect_summary">Pokaż efekt pogodowy, np. śnieg lub jesienne liście, w tle.</string>

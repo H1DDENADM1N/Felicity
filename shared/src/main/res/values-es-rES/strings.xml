@@ -606,8 +606,6 @@
     <string name="summer">Verano</string>
     <string name="till_this_song">Hasta esta canción</string>
     <string name="tracers">Estelas</string>
-    <string name="volume_knob_position">Posición del control de volumen</string>
-    <string name="volume_knob_position_summary">Cambiar la posición del control de volumen.</string>
     <string name="wave">Ola</string>
     <string name="weather_effect">Efecto meteorológico</string>
     <string name="weather_effect_summary">Mostrar un efecto meteorológico como nieve o hojas de otoño en el fondo.</string>

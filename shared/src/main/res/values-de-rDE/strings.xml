@@ -608,8 +608,6 @@
     <string name="summer">Sommer</string>
     <string name="till_this_song">Bis zu diesem Titel</string>
     <string name="tracers">Spuren</string>
-    <string name="volume_knob_position">Position des Lautstärkereglers</string>
-    <string name="volume_knob_position_summary">Position des Lautstärkereglers ändern.</string>
     <string name="wave">Welle</string>
     <string name="weather_effect">Wettereffekt</string>
     <string name="weather_effect_summary">Wettereffekt wie Schnee oder Herbstblätter im Hintergrund anzeigen.</string>

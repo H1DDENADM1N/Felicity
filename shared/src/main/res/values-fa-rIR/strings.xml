@@ -622,8 +622,6 @@
     <string name="summer">تابستان</string>
     <string name="till_this_song">تا پایان این آهنگ</string>
     <string name="tracers">ردپاها</string>
-    <string name="volume_knob_position">موقعیت ولوم</string>
-    <string name="volume_knob_position_summary">موقعیت ولوم را تغییر بده.</string>
     <string name="wave">موج</string>
     <string name="weather_effect">جلوه آبوهوا</string>
     <string name="weather_effect_summary">جلوه آبوهوایی مانند برف یا برگ پاییزی را در پسزمینه نمایش بده.</string>

@@ -608,8 +608,6 @@
     <string name="summer">Yaz</string>
     <string name="till_this_song">Bu Şarkıya Kadar</string>
     <string name="tracers">İzler</string>
-    <string name="volume_knob_position">Ses Seviyesi Düğmesi Konumu</string>
-    <string name="volume_knob_position_summary">Ses seviyesi düğmesinin konumunu değiştirin.</string>
     <string name="wave">Dalga</string>
     <string name="weather_effect">Hava Etkisi</string>
     <string name="weather_effect_summary">Arka planda kar veya sonbahar yaprakları gibi bir hava etkisi göster.</string>
