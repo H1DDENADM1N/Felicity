@@ -17,7 +17,7 @@ class AudioDatabaseMigrationsTest {
         val migrations = AudioDatabase.MIGRATIONS
 
         assertEquals(11, migrations.first().startVersion)
-        assertEquals(24, migrations.last().endVersion)
+        assertEquals(25, migrations.last().endVersion)
     }
 
     @Test

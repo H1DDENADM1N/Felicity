@@ -35,7 +35,7 @@ class AudioDatabaseMigrationTest {
     }
 
     @Test
-    fun migratesFromVersion11To23KeepingAudioRows() {
+    fun migratesFromVersion11To25KeepingAudioRows() {
         helper.createDatabase(databaseName, 11).apply {
             execSQL(
                     "INSERT INTO audio (hash, track, size, bitrate, duration, date_added, " +
@@ -45,7 +45,7 @@ class AudioDatabaseMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(databaseName, 24, true, *AudioDatabase.MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(databaseName, 25, true, *AudioDatabase.MIGRATIONS)
         try {
             db.query("SELECT title FROM audio WHERE hash = 9001").use { cursor ->
                 assertTrue(cursor.moveToFirst())

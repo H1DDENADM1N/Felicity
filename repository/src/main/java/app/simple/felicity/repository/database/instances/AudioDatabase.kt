@@ -79,6 +79,14 @@ import app.simple.felicity.repository.models.WaveformData
  *   remember which song was playing and how far into it the user got, so the page can
  *   offer a "resume" action. The song is referenced by hash, never by index, because the
  *   index changes whenever the user picks a different sort order.
+ *   24 → 25: No schema change of its own. This fork and upstream both redefined version 24
+ *   — upstream added the five {@code *_normalized} search columns to {@code audio}, while
+ *   this fork added {@code page_playback_progress} and {@code playback_state.origin_page_key}
+ *   — so the two builds share a version number but not an identity hash. Room only compares
+ *   the version, so installing one over the other's database fails with "Room cannot verify
+ *   the data integrity" and no migration is considered. Bumping the version gives Room a
+ *   step to migrate through, and {@code MIGRATION_24_25} is written idempotently so it
+ *   accepts either variant of 24.
  *
  * @author Hamza417
  */
@@ -98,7 +106,7 @@ import app.simple.felicity.repository.models.WaveformData
             WaveformData::class,
             PagePlaybackProgress::class
         ],
-        version = 24,
+        version = 25,
         exportSchema = true
 )
 abstract class AudioDatabase : RoomDatabase() {
@@ -417,6 +425,64 @@ abstract class AudioDatabase : RoomDatabase() {
         }
 
         /**
+         * Breaks the version-number collision with upstream's own version 24 and repairs
+         * whatever an upstream-built database is missing.
+         *
+         * <p>This fork and upstream each redefined version 24 independently: upstream added the
+         * five {@code *_normalized} search columns to {@code audio}, while this fork added
+         * [PagePlaybackProgress] and {@code playback_state.origin_page_key}. Room compares only
+         * the version number, so a database written by either build is rejected by the other
+         * with "Room cannot verify the data integrity" before any migration is considered —
+         * {@code fallbackToDestructiveMigration} does not cover that check either, since it only
+         * runs on a version mismatch.</p>
+         *
+         * <p>Every statement here is idempotent on purpose, because the incoming 24 can be
+         * either variant: this fork's (table and column already present, so both statements are
+         * no-ops) or upstream's (neither present, so both are created). Upstream's normalized
+         * columns are left untouched in either case — they are not declared by this fork's
+         * entities, and dropping them would silently discard the data a user accumulated in
+         * upstream builds.</p>
+         */
+        private val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `page_playback_progress` (
+                        `page_key` TEXT NOT NULL,
+                        `audio_hash` INTEGER NOT NULL,
+                        `position_ms` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`page_key`)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_playback_progress_updated_at` " +
+                        "ON `page_playback_progress` (`updated_at`)")
+
+                // SQLite has no ADD COLUMN IF NOT EXISTS, so the column has to be probed first.
+                if (!db.hasColumn("playback_state", "origin_page_key")) {
+                    db.execSQL("ALTER TABLE `playback_state` ADD COLUMN `origin_page_key` TEXT NOT NULL DEFAULT ''")
+                }
+            }
+        }
+
+        /**
+         * Returns whether [table] already declares a column named [column].
+         *
+         * Used by migrations that must accept more than one historical schema for the same
+         * version number, where an unconditional `ALTER TABLE ... ADD COLUMN` would fail.
+         */
+        private fun SupportSQLiteDatabase.hasColumn(table: String, column: String): Boolean {
+            query("PRAGMA table_info(`$table`)").use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(nameIndex) == column) {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        /**
          * Every registered schema migration, oldest first. Exposed so tests can run the
          * actual chain with [androidx.room.testing.MigrationTestHelper]; keep it in sync
          * when bumping [AudioDatabase]'s version.
@@ -434,7 +500,8 @@ abstract class AudioDatabase : RoomDatabase() {
                 MIGRATION_20_21,
                 MIGRATION_21_22,
                 MIGRATION_22_23,
-                MIGRATION_23_24
+                MIGRATION_23_24,
+                MIGRATION_24_25
         )
 
         fun getInstance(context: Context): AudioDatabase {
