@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 25,
-    "identityHash": "a5d6832d386293027e61fb4107594d14",
+    "identityHash": "6bab33fcc196b8b4b23e6a462c5e26e7",
     "entities": [
       {
         "tableName": "audio",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT, `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `hash` INTEGER NOT NULL, `title` TEXT, `artist` TEXT, `uri` TEXT, `track` INTEGER NOT NULL, `album` TEXT, `size` INTEGER NOT NULL, `author` TEXT, `album_artist` TEXT, `year` TEXT, `bitrate` INTEGER NOT NULL, `duration` INTEGER NOT NULL, `composer` TEXT, `date` TEXT, `disc_number` TEXT, `genre` TEXT, `date_added` INTEGER NOT NULL, `date_modified` INTEGER NOT NULL, `date_taken` INTEGER NOT NULL, `album_id` INTEGER NOT NULL, `track_number` TEXT, `compilation` TEXT, `mimeType` TEXT, `num_tracks` TEXT, `sampling_rate` INTEGER NOT NULL, `bit_per_sample` INTEGER NOT NULL, `writer` TEXT, `is_available` INTEGER NOT NULL DEFAULT 1, `is_favorite` INTEGER NOT NULL DEFAULT 0, `always_skip` INTEGER NOT NULL DEFAULT 0, `path` TEXT, `replay_gain_track_gain` TEXT, `replay_gain_track_peak` TEXT, `replay_gain_album_gain` TEXT, `replay_gain_album_peak` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT, `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `hash` INTEGER NOT NULL, `title` TEXT, `title_normalized` TEXT, `artist` TEXT, `artist_normalized` TEXT, `uri` TEXT, `track` INTEGER NOT NULL, `album` TEXT, `album_normalized` TEXT, `size` INTEGER NOT NULL, `author` TEXT, `album_artist` TEXT, `year` TEXT, `bitrate` INTEGER NOT NULL, `duration` INTEGER NOT NULL, `composer` TEXT, `composer_normalized` TEXT, `date` TEXT, `disc_number` TEXT, `genre` TEXT, `genre_normalized` TEXT, `date_added` INTEGER NOT NULL, `date_modified` INTEGER NOT NULL, `date_taken` INTEGER NOT NULL, `album_id` INTEGER NOT NULL, `track_number` TEXT, `compilation` TEXT, `mimeType` TEXT, `num_tracks` TEXT, `sampling_rate` INTEGER NOT NULL, `bit_per_sample` INTEGER NOT NULL, `writer` TEXT, `is_available` INTEGER NOT NULL DEFAULT 1, `is_favorite` INTEGER NOT NULL DEFAULT 0, `always_skip` INTEGER NOT NULL DEFAULT 0, `path` TEXT, `replay_gain_track_gain` TEXT, `replay_gain_track_peak` TEXT, `replay_gain_album_gain` TEXT, `replay_gain_album_peak` TEXT)",
         "fields": [
           {
             "fieldPath": "name",
@@ -31,8 +31,18 @@
             "affinity": "TEXT"
           },
           {
+            "fieldPath": "titleNormalized",
+            "columnName": "title_normalized",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "artist",
             "columnName": "artist",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "artistNormalized",
+            "columnName": "artist_normalized",
             "affinity": "TEXT"
           },
           {
@@ -49,6 +59,11 @@
           {
             "fieldPath": "album",
             "columnName": "album",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "albumNormalized",
+            "columnName": "album_normalized",
             "affinity": "TEXT"
           },
           {
@@ -90,6 +105,11 @@
             "affinity": "TEXT"
           },
           {
+            "fieldPath": "composerNormalized",
+            "columnName": "composer_normalized",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "date",
             "columnName": "date",
             "affinity": "TEXT"
@@ -102,6 +122,11 @@
           {
             "fieldPath": "genre",
             "columnName": "genre",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "genreNormalized",
+            "columnName": "genre_normalized",
             "affinity": "TEXT"
           },
           {
@@ -1129,7 +1154,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a5d6832d386293027e61fb4107594d14')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6bab33fcc196b8b4b23e6a462c5e26e7')"
     ]
   }
 }

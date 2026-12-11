@@ -74,19 +74,19 @@ import app.simple.felicity.repository.models.WaveformData
  *   instead of decoding the file again.
  *   22 → 23: Added {@code last_used} timestamp to {@code saved_queue} so that we can
  *   find the least recently used or oldest queue slot.
- *   23 → 24: Created the {@code page_playback_progress} table and added
- *   {@code origin_page_key} to {@code playback_state}. Together they let a browsing page
- *   remember which song was playing and how far into it the user got, so the page can
- *   offer a "resume" action. The song is referenced by hash, never by index, because the
- *   index changes whenever the user picks a different sort order.
- *   24 → 25: No schema change of its own. This fork and upstream both redefined version 24
- *   — upstream added the five {@code *_normalized} search columns to {@code audio}, while
- *   this fork added {@code page_playback_progress} and {@code playback_state.origin_page_key}
- *   — so the two builds share a version number but not an identity hash. Room only compares
- *   the version, so installing one over the other's database fails with "Room cannot verify
- *   the data integrity" and no migration is considered. Bumping the version gives Room a
- *   step to migrate through, and {@code MIGRATION_24_25} is written idempotently so it
- *   accepts either variant of 24.
+ *   23 → 24: Two builds each claimed this version. Upstream added the five
+ *   {@code *_normalized} search columns to {@code audio} for fast, diacritic-insensitive
+ *   search; this fork added the {@code page_playback_progress} table and
+ *   {@code origin_page_key} to {@code playback_state}, so a browsing page can remember which
+ *   song was playing and how far into it the user got. The song is referenced by hash, never
+ *   by index, because the index changes whenever the user picks a different sort order.
+ *   24 → 25: No schema change of its own. The two 24 variants share a version number but not
+ *   an identity hash, and Room only compares the version, so installing one over the other
+ *   build's database failed with "Room cannot verify the data integrity" without considering
+ *   a migration — {@code fallbackToDestructiveMigration} does not cover that check either,
+ *   since it only runs on a version mismatch. Bumping the version gives Room a step to
+ *   migrate through. {@code MIGRATION_23_24} and {@code MIGRATION_24_25} are both written
+ *   idempotently so they accept either variant of the schema.
  *
  * @author Hamza417
  */
@@ -305,8 +305,9 @@ abstract class AudioDatabase : RoomDatabase() {
          * </ol>
          *
          * <p>Both values are stored on every row belonging to the same queue so
-         * the restore position survives even when individual songs are cascade-
-         * deleted — the first surviving row still carries the correct values.</p>
+         * the restore position survives even when individual songs are
+         * cascade-deleted — the first surviving row still carries the correct values.
+         * </p>
          */
         private val MIGRATION_19_20 = object : Migration(19, 20) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -396,7 +397,8 @@ abstract class AudioDatabase : RoomDatabase() {
         }
 
         /**
-         * Adds per-page playback progress and the queue's originating page.
+         * Creates the per-page playback progress and the queue's originating page, and brings
+         * the {@code *_normalized} search columns in as well.
          *
          * <p>{@code page_playback_progress} stores one row per browsing page, keyed by the
          * encoded page identity and referencing the last played song by hash. The song hash
@@ -406,6 +408,10 @@ abstract class AudioDatabase : RoomDatabase() {
          * <p>{@code playback_state.origin_page_key} records which page started the current
          * queue, so the service only writes progress for the page that actually owns the
          * playback instead of whichever page happens to be visible.</p>
+         *
+         * <p>The normalized columns were upstream's half of version 24. Both halves are
+         * created here so a database coming from either build's version 23 arrives at the
+         * same version 24 identity.</p>
          */
         private val MIGRATION_23_24 = object : Migration(23, 24) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -420,13 +426,19 @@ abstract class AudioDatabase : RoomDatabase() {
                 """.trimIndent())
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_playback_progress_updated_at` " +
                         "ON `page_playback_progress` (`updated_at`)")
-                db.execSQL("ALTER TABLE `playback_state` ADD COLUMN `origin_page_key` TEXT NOT NULL DEFAULT ''")
+
+                // SQLite has no ADD COLUMN IF NOT EXISTS, so the column has to be probed first.
+                if (!db.hasColumn("playback_state", "origin_page_key")) {
+                    db.execSQL("ALTER TABLE `playback_state` ADD COLUMN `origin_page_key` TEXT NOT NULL DEFAULT ''")
+                }
+
+                db.ensureNormalizedColumns()
             }
         }
 
         /**
          * Breaks the version-number collision with upstream's own version 24 and repairs
-         * whatever an upstream-built database is missing.
+         * whatever the incoming database is missing.
          *
          * <p>This fork and upstream each redefined version 24 independently: upstream added the
          * five {@code *_normalized} search columns to {@code audio}, while this fork added
@@ -437,11 +449,10 @@ abstract class AudioDatabase : RoomDatabase() {
          * runs on a version mismatch.</p>
          *
          * <p>Every statement here is idempotent on purpose, because the incoming 24 can be
-         * either variant: this fork's (table and column already present, so both statements are
-         * no-ops) or upstream's (neither present, so both are created). Upstream's normalized
-         * columns are left untouched in either case — they are not declared by this fork's
-         * entities, and dropping them would silently discard the data a user accumulated in
-         * upstream builds.</p>
+         * either variant: this fork's (table and column already present, normalized columns
+         * missing) or upstream's (normalized columns present, table and column missing).
+         * Whichever way it arrives, both features end up on the database and nothing a user
+         * accumulated in either build is dropped.</p>
          */
         private val MIGRATION_24_25 = object : Migration(24, 25) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -461,6 +472,42 @@ abstract class AudioDatabase : RoomDatabase() {
                 if (!db.hasColumn("playback_state", "origin_page_key")) {
                     db.execSQL("ALTER TABLE `playback_state` ADD COLUMN `origin_page_key` TEXT NOT NULL DEFAULT ''")
                 }
+
+                db.ensureNormalizedColumns()
+            }
+        }
+
+        /**
+         * The five {@code *_normalized} search columns upstream added to {@code audio} in its
+         * own version 24, paired with the column each one is derived from.
+         */
+        private val NORMALIZED_COLUMNS = listOf(
+                "title_normalized" to "title",
+                "artist_normalized" to "artist",
+                "album_normalized" to "album",
+                "genre_normalized" to "genre",
+                "composer_normalized" to "composer"
+        )
+
+        /**
+         * Adds any missing {@code *_normalized} column to {@code audio} and backfills it where
+         * nothing has been written yet.
+         *
+         * Idempotent by design: an upstream version 24 already declares all five, this fork's
+         * version 24 declares none of them, and version 23 has none either. SQLite has no
+         * {@code ADD COLUMN IF NOT EXISTS}, so every column is probed before it is added.
+         *
+         * The backfill uses SQLite's built-in {@code LOWER}, which folds case but not accents;
+         * the next media scan writes the properly de-accented values through
+         * {@code StringUtils.normalizeForSearch}. Rows that already carry a value are left
+         * untouched, so re-running this never clobbers a newer scan's work.
+         */
+        private fun SupportSQLiteDatabase.ensureNormalizedColumns() {
+            for ((column, source) in NORMALIZED_COLUMNS) {
+                if (!hasColumn("audio", column)) {
+                    execSQL("ALTER TABLE `audio` ADD COLUMN `$column` TEXT")
+                }
+                execSQL("UPDATE `audio` SET `$column` = LOWER(`$source`) WHERE `$column` IS NULL")
             }
         }
 
