@@ -1022,7 +1022,7 @@ class AudioRepository @Inject constructor(
      * @param audio The audio object to insert
      */
     suspend fun insertAudio(audio: Audio) = withContext(Dispatchers.IO) {
-        audioDatabase.audioDao()?.insert(audio)
+        audioDatabase.audioDao()?.insert(audio.withNormalizedSearchColumns())
             ?: throw IllegalStateException("AudioDao is null")
     }
 
@@ -1032,8 +1032,29 @@ class AudioRepository @Inject constructor(
      */
     suspend fun insertAudioBatch(audioList: List<Audio>) = withContext(Dispatchers.IO) {
         audioList.forEach { audio ->
-            audioDatabase.audioDao()?.insert(audio)
+            audioDatabase.audioDao()?.insert(audio.withNormalizedSearchColumns())
         }
+    }
+
+    /**
+     * Recomputes the five `*_normalized` search columns from the text they derive from.
+     *
+     * The DAO's search queries match on these columns, so a row written without them can never
+     * be found by any search — `LIKE` against NULL is never true. The media loaders already
+     * fill them in on the scan path (`MediaMetadataLoader`, `TagLibLoader`), but
+     * [insertAudio] and [insertAudioBatch] are public entry points: an [Audio] built by hand
+     * would otherwise land in the library as a permanently invisible row.
+     *
+     * Every insert writes the whole row, so the columns are recomputed instead of filled in
+     * only when absent: a caller that changed the title must not leave a stale normalized
+     * value behind to describe the previous one.
+     */
+    private fun Audio.withNormalizedSearchColumns(): Audio = apply {
+        titleNormalized = title?.normalizeForSearch()
+        artistNormalized = artist?.normalizeForSearch()
+        albumNormalized = album?.normalizeForSearch()
+        genreNormalized = genre?.normalizeForSearch()
+        composerNormalized = composer?.normalizeForSearch()
     }
 
     /**
