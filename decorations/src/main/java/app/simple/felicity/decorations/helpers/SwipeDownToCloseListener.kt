@@ -1,9 +1,12 @@
 package app.simple.felicity.decorations.helpers
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.view.MotionEvent
 import android.view.View
 import androidx.fragment.app.Fragment
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import kotlin.math.roundToInt
 
 /**
  * Pure transform rules for the swipe-down gesture, kept separate from [View] so they
@@ -12,16 +15,37 @@ import androidx.fragment.app.Fragment
 internal object SwipeDownTransform {
 
     /**
-     * Translation for a drag of [deltaY]. Only downward movement is honoured.
+     * Translation for a drag of [deltaY]. Only downward movement is honoured, and the
+     * result is snapped to whole device pixels.
      *
      * The fragment root must keep its full size: scaling it exposes the container
      * underneath along all four edges, and the anti-aliased boundary shows up as a
      * thin bright hairline once the home screen has been restored behind the player.
+     *
+     * Snapping matters just as much. Motion events report fractional coordinates, so the
+     * drag used to place the player on a half pixel. Any view in the subtree that renders
+     * through an offscreen layer — notably the album-art pager's directional fade, which
+     * is `saveLayer` + a `DST_IN` gradient mask in Faded mode — is then composited at a
+     * sub-pixel offset, and the outermost scanline of that layer escapes the mask. Over a
+     * bright cover it reads as a one-pixel light line that flickers with the finger and
+     * vanishes the moment the drag stops (integer offset again).
+     *
+     * @param deltaY finger travel since the gesture started, in pixels
+     * @return whole-pixel downward translation, or `0` for an upward drag
      */
-    fun translationY(deltaY: Float): Float = if (deltaY > 0f) deltaY else 0f
+    fun translationY(deltaY: Float): Float = if (deltaY > 0f) snap(deltaY) else 0f
+
+    /**
+     * Rounds [value] to the nearest whole device pixel so a view — and every offscreen
+     * layer inside it — is always composited pixel-aligned.
+     */
+    fun snap(value: Float): Float = value.roundToInt().toFloat()
 
     /** The root scale is deliberately pinned to identity; see [translationY]. */
     const val SCALE = 1f
+
+    /** Duration of the snap-back / slide-out animation, in milliseconds. */
+    const val SETTLE_DURATION_MS = 200L
 }
 
 class SwipeDownToCloseListener(
@@ -33,13 +57,22 @@ class SwipeDownToCloseListener(
     private val dismissThreshold = 100f // How far down they need to swipe
     private var isDragging = false
 
+    /**
+     * Drives the snap-back and slide-out runs. It is a plain [ValueAnimator] rather than
+     * a [ViewPropertyAnimator] because every frame is written through
+     * [SwipeDownTransform.snap] — an interpolated value is fractional by nature, and a
+     * fractional offset re-introduces the offscreen-layer seam the drag path already
+     * avoids. See [SwipeDownTransform.translationY].
+     */
+    private var settleAnimator: ValueAnimator? = null
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(v: View, event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 // A new gesture wins over an in-flight snap-back. Without cancelling it,
                 // the old animator keeps writing translationY and fights the drag.
-                view.animate().cancel()
+                cancelSettle()
                 resetTransform()
                 initialY = event.rawY
                 isDragging = true
@@ -55,6 +88,8 @@ class SwipeDownToCloseListener(
                 // once the home screen has been restored underneath (the pop is committed
                 // before the slide-out). Any sideways drift of the finger used to move the
                 // album-art pager as well, making that seam flash along the left/right edge.
+                // The whole-pixel snap is what keeps the pager's fade layer from being
+                // composited between pixels — see SwipeDownTransform.translationY.
                 view.translationY = SwipeDownTransform.translationY(deltaY)
                 return true
             }
@@ -63,23 +98,9 @@ class SwipeDownToCloseListener(
                 val deltaY = event.rawY - initialY
 
                 if (deltaY > dismissThreshold) {
-                    // Threshold met: commit the pop first so the screen underneath is restored
-                    // and laid out while this one slides away. Popping afterwards leaves the
-                    // window empty for the whole exit animation, because the restored screen
-                    // does not exist yet when the player is already off screen.
-                    fragment.parentFragmentManager.popBackStack()
-                    view.animate()
-                        .translationY(view.height.toFloat())
-                        .setDuration(200)
-                        .start()
+                    dismiss()
                 } else {
-                    // Threshold not met: Snap back to original position
-                    view.animate()
-                        .translationY(0f)
-                        .scaleX(SwipeDownTransform.SCALE)
-                        .scaleY(SwipeDownTransform.SCALE)
-                        .setDuration(200)
-                        .start()
+                    settle()
                 }
                 return true
             }
@@ -114,14 +135,14 @@ class SwipeDownToCloseListener(
      *
      * @param event            The current [MotionEvent.ACTION_MOVE] event.
      * @param gestureStartRawY The raw screen Y coordinate at which the drag gesture began.
-     *                         Pass `event.rawY - totalDeltaY` when calling from an
+     *                         Pass `event.rawY - totalDeltaY` when calling from a
      *                         [app.simple.felicity.decorations.pager.FelicityPager.OnVerticalDragListener].
      */
     fun passExternalDrag(event: MotionEvent, gestureStartRawY: Float) {
         if (!isDragging) {
             // The pager consumed ACTION_DOWN, so cancel any in-flight snap-back ourselves
             // before bootstrapping this externally driven gesture.
-            view.animate().cancel()
+            cancelSettle()
             resetTransform()
             initialY = gestureStartRawY
             isDragging = true
@@ -147,20 +168,53 @@ class SwipeDownToCloseListener(
         val deltaY = finalRawY - initialY
 
         if (deltaY > dismissThreshold) {
-            // See onTouch(ACTION_UP): pop before animating so the restored screen is already
-            // there while this one slides away.
-            fragment.parentFragmentManager.popBackStack()
-            view.animate()
-                .translationY(view.height.toFloat())
-                .setDuration(200)
-                .start()
+            dismiss()
         } else {
-            view.animate()
-                .translationY(0f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(200)
-                .start()
+            settle()
         }
+    }
+
+    /**
+     * Commits the pop first so the screen underneath is restored and laid out while this one
+     * slides away. Popping afterwards leaves the window empty for the whole exit animation,
+     * because the restored screen does not exist yet when the player is already off screen.
+     */
+    private fun dismiss() {
+        fragment.parentFragmentManager.popBackStack()
+        animateTranslationTo(view.height.toFloat())
+    }
+
+    /** Snap-backs to the resting position after a dismissed-threshold miss. */
+    private fun settle() {
+        animateTranslationTo(0f)
+    }
+
+    /**
+     * Animates [View.getTranslationY] to [target] in whole-pixel steps.
+     *
+     * @param target destination translation, in pixels
+     */
+    private fun animateTranslationTo(target: Float) {
+        cancelSettle()
+        val start = view.translationY
+        if (start == target) {
+            view.translationY = target
+            return
+        }
+        settleAnimator = ValueAnimator.ofFloat(start, target).apply {
+            duration = SwipeDownTransform.SETTLE_DURATION_MS
+            interpolator = FastOutSlowInInterpolator()
+            addUpdateListener {
+                view.translationY = SwipeDownTransform.snap(it.animatedValue as Float)
+            }
+            start()
+        }
+    }
+
+    /** Stops any in-flight settle animation so a new gesture owns the translation. */
+    private fun cancelSettle() {
+        settleAnimator?.cancel()
+        settleAnimator = null
+        view.animate().cancel()
     }
 }
