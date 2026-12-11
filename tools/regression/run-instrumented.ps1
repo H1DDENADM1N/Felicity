@@ -10,7 +10,7 @@
         music   MainActivitySmokeTest            5  launch / recreate / background / home fragment
                 PlayerDismissRegressionTest      2  #188 swipe-down must not leave a blank page
                 VolumeKnobInstrumentedTest       8  volume knob layout and hit area
-                AudioDatabaseMigrationTest       2  schema migration
+                AudioDatabaseMigrationTest       3  schema migration
         engine  NativeResamplerInstrumentedTest  5  resampler rate/gain/silence/lazy release
         shared  AlphabetIndexInstrumentedTest    9  alphabet index bar
 

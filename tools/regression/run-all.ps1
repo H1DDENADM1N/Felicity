@@ -22,7 +22,7 @@
     Why the split: U and I are deterministic and cheap, and they cover everything that can
     regress in ordinary work. L2/L3 are long-running reproductions of two specific issues (#213
     OOM, #224 ANR); they take most of an hour and are only meaningful when you are working on
-    those code paths or preparing a release. L4 needs ears and eyes for six of its ten items.
+    those code paths or preparing a release. L4 needs ears and eyes for seven of its eleven items.
 
     Evidence lands under dist/regression/<RunId>/ (gitignored). Nothing is read from dist/ -
     the fixtures the self-test needs ship in tools/regression/fixtures.

@@ -29,6 +29,9 @@
                                            stays sticky-FFmpeg (keepStickyFallback)
       #10 notification shade during burst- 20 NEXT @200ms with the shade expanded, then asserts
                                            no ANR and a stable PID (keys ignored there is OK)
+      #11 diacritic search               - guided: human types the plain ASCII form of an
+                                           accented title/artist in Library -> Search,
+                                           before/after screenshots, human confirms the match
 
     Run on the debug build when possible: items #3/#4/#10 then also get DIAG-224 counters.
 
@@ -258,6 +261,17 @@ try {
     $anrAfter10 = Get-AmAnrCount -Package $Package
     $verdict10 = if ($anrAfter10 -le $anrBefore10 -and $pid10) { "PASS" } else { "FAIL" }
     Record-L4 "#10" "burst with shade open -> no ANR" $verdict10 "" "am_anr delta=$(($anrAfter10 - $anrBefore10)), pid=$pid10"
+
+    # ------------------------------------------------------------------ #11 diacritic search
+    Write-Output ""
+    Write-Output "=== #11 diacritic search matches the plain ASCII form ==="
+    Write-Output "In Library -> Search, pick a song or artist that carries an accent (Motörhead,"
+    Write-Output "Sigur Rós, Björk) and type it WITHOUT the accent. The upstream scan folds the"
+    Write-Output "accent into a *_normalized column, so the plain form has to find it."
+    Invoke-AppScreenshot -Path (Join-Path $OutDir "l4-11-search-query.png")
+    $v11 = Confirm-WithHuman "Press Enter when done - did the plain-ASCII query find the accented song/artist?"
+    Invoke-AppScreenshot -Path (Join-Path $OutDir "l4-11-search-result.png")
+    Record-L4 "#11" "diacritic search matches plain ASCII" $v11 "l4-11-search-query.png, l4-11-search-result.png"
 }
 catch {
     Record-L4 "ERR" "harness error" "FAIL" "" $_.Exception.Message
@@ -275,8 +289,8 @@ foreach ($r in $results) {
 }
 $failCount = @($results | Where-Object { $_.Verdict -eq "FAIL" }).Count
 $skipCount = @($results | Where-Object { $_.Verdict -eq "SKIPPED" }).Count
-# PASS means all ten items were actually checked. An unattended run leaves the six human items
-# SKIPPED, and calling that PASS is how a checklist ends up certifying nothing - so it is PARTIAL.
+# PASS means all eleven items were actually checked. An unattended run leaves the seven human
+# items SKIPPED, and calling that PASS is how a checklist ends up certifying nothing - so it is PARTIAL.
 $overall = if ($failCount -gt 0) { "FAIL" } elseif ($skipCount -gt 0) { "PARTIAL" } else { "PASS" }
 $md += ""
 $md += "L4 OVERALL: $overall  (failures=$failCount, skipped=$skipCount of $($results.Count))"

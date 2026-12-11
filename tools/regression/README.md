@@ -54,7 +54,7 @@ host-side test can reach. Read it per class, not in aggregate: `LrcParser` 98%, 
 | L1 | merge rehearsal `f95fec00 <- #222 <- #223 <- #225` + 4-module compile | ~4 min |
 | L2 | #213 OOM: 3 x 200 NEXT @2500 ms, heap + tombstone verdicts | ~45 min |
 | L3 | #224 ANR: 3 x 300 NEXT @200 ms, ANR/advance/PID gates | ~10 min |
-| L4 | behaviour checklist (10 items, 6 need ears/eyes) | ~5 min |
+| L4 | behaviour checklist (11 items, 7 need ears/eyes) | ~5 min |
 
 ## Profiles
 
@@ -136,7 +136,7 @@ Layer specifics:
 - **L3** hard gates per round: `ANR = 0`, same PID, and a track-advance gate (the presses must
   actually have moved the queue, otherwise the run measured nothing). `VmHWM <= 800 MB` is the
   stretch goal, never a gate.
-- **L4** unattended runs mark the six human items SKIPPED and the layer PARTIAL, never PASS.
+- **L4** unattended runs mark the seven human items SKIPPED and the layer PARTIAL, never PASS.
 
 ## Notes
 
