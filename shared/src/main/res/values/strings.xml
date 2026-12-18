@@ -672,4 +672,5 @@
 
     <!-- Playing queue drag lock -->
     <string name="drag_lock">Drag Lock</string>
+    <string name="add_band">Add Band</string>
 </resources>

@@ -59,6 +59,9 @@ class VolumeKnob : ScopedBottomSheetFragment() {
     private var volumeRepeatRunnable: Runnable? = null
     private var closeRunnable: Runnable? = null
 
+    private var isInteractingWithVolume = false
+    private val resetInteractingFlagRunnable = Runnable { isInteractingWithVolume = false }
+
     private val volumeRepeatHandler = Handler(Looper.getMainLooper())
     private val closeHandler = Handler(Looper.getMainLooper())
 
@@ -71,7 +74,9 @@ class VolumeKnob : ScopedBottomSheetFragment() {
         object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 super.onChange(selfChange, uri)
-                setVolumeKnobPosition()
+                if (!isInteractingWithVolume) {
+                    setVolumeKnobPosition()
+                }
             }
         }
     }
@@ -125,6 +130,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 Log.d(TAG, "Balance updated: pan=$pan")
             }
 
+            override fun onUserInteractionStart(value: Float) {
+                stopCloseRunnable()
+            }
+
             override fun onLabel(value: Float): String {
                 val pan = knobValueToPan(value)
                 return when {
@@ -157,16 +166,13 @@ class VolumeKnob : ScopedBottomSheetFragment() {
 
             override fun onUserInteractionStart(value: Float) {
                 stopCloseRunnable()
-                requireContext().contentResolver.unregisterContentObserver(volumeObserver)
+                isInteractingWithVolume = true
+                handler.removeCallbacks(resetInteractingFlagRunnable)
             }
 
             override fun onUserInteractionEnd(value: Float) {
-                postDelayed(delayMillis = 1000) {
-                    requireContext().contentResolver.registerContentObserver(
-                            Settings.System.CONTENT_URI, true, volumeObserver)
-                }
-
                 startCloseRunnable()
+                handler.postDelayed(resetInteractingFlagRunnable, 500)
             }
         })
 
@@ -183,6 +189,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 val db = knobValueToBassDb(value)
                 EqualizerPreferences.setBassDb(db)
                 Log.d(TAG, "Bass gain updated: ${db}dB")
+            }
+
+            override fun onUserInteractionStart(value: Float) {
+                stopCloseRunnable()
             }
 
             override fun onLabel(value: Float): String {
@@ -210,6 +220,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 Log.d(TAG, "Treble gain updated: ${db}dB")
             }
 
+            override fun onUserInteractionStart(value: Float) {
+                stopCloseRunnable()
+            }
+
             override fun onLabel(value: Float): String {
                 val db = knobValueToTrebleDb(value)
                 return when {
@@ -233,6 +247,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
             override fun onRotate(value: Float) {
                 // The player cannot handle rapid-fire PlaybackParameters updates without
                 // stuttering, so we wait for the user to finish dragging before committing.
+            }
+
+            override fun onUserInteractionStart(value: Float) {
+                stopCloseRunnable()
             }
 
             override fun onUserInteractionEnd(value: Float) {
@@ -274,6 +292,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 // Same reason as the pitch knob — we let the user finish before flushing.
             }
 
+            override fun onUserInteractionStart(value: Float) {
+                stopCloseRunnable()
+            }
+
             override fun onUserInteractionEnd(value: Float) {
                 val speed = knobValueToSpeed(value)
                 EqualizerPreferences.setPlaybackSpeed(speed)
@@ -312,6 +334,13 @@ class VolumeKnob : ScopedBottomSheetFragment() {
             Log.d(TAG, "Pitch/speed lock toggled: $nowLocked")
         }
 
+        binding.speedKnobLayout.resetSpeedButton.setOnClickListener {
+            EqualizerPreferences.setPlaybackSpeed(1.0f)
+            EqualizerPreferences.setPitch(0.0f)
+            binding.speedKnobLayout.speedKnob.setKnobPosition(speedToKnobValue(1.0f), animate = true)
+            binding.speedKnobLayout.pitchKnob.setKnobPosition(pitchSemitonesToKnobValue(0.0f), animate = true)
+        }
+
         binding.viewFlipper.setOnScreenChangedListener {
             stopCloseRunnable()
             binding.dotsIndicator.setCurrentPage(it)
@@ -335,7 +364,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
                     when (event.action) {
                         KeyEvent.ACTION_DOWN -> {
+                            binding.viewFlipper.displayedChild = 0
                             stopCloseRunnable()
+                            isInteractingWithVolume = true
+                            handler.removeCallbacks(resetInteractingFlagRunnable)
 
                             /**
                              * Only kick off the repeating runnable on the very first down event
@@ -351,6 +383,7 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                             isEventConsumed = false
                             stopVolumeRepeat()
                             startCloseRunnable()
+                            handler.postDelayed(resetInteractingFlagRunnable, 500)
                         }
                     }
 
@@ -359,7 +392,10 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
                     when (event.action) {
                         KeyEvent.ACTION_DOWN -> {
+                            binding.viewFlipper.displayedChild = 0
                             stopCloseRunnable()
+                            isInteractingWithVolume = true
+                            handler.removeCallbacks(resetInteractingFlagRunnable)
 
                             /**
                              * Only kick off the repeating runnable on the very first down event
@@ -375,6 +411,7 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                             isEventConsumed = false
                             stopVolumeRepeat()
                             startCloseRunnable()
+                            handler.postDelayed(resetInteractingFlagRunnable, 500)
                         }
                     }
 
@@ -382,18 +419,6 @@ class VolumeKnob : ScopedBottomSheetFragment() {
                 }
 
                 else -> false
-            }
-        }
-    }
-
-    private fun withUnregisteredVolumeObserver(action: () -> Unit) {
-        requireContext().contentResolver.unregisterContentObserver(volumeObserver)
-        try {
-            action()
-        } finally {
-            postDelayed(delayMillis = 1000) {
-                requireContext().contentResolver.registerContentObserver(
-                        Settings.System.CONTENT_URI, true, volumeObserver)
             }
         }
     }
@@ -442,25 +467,21 @@ class VolumeKnob : ScopedBottomSheetFragment() {
     }
 
     private fun raiseByFivePercent() {
-        withUnregisteredVolumeObserver {
-            val currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 0f
-            val maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 1f
-            val newVolume = (currentVolume + 0.05f * maxVolume).coerceAtMost(maxVolume)
-            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume.roundToInt(), 0)
-            syncDacVolume()
-            setVolumeKnobPosition()
-        }
+        val currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 0f
+        val maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 1f
+        val newVolume = (currentVolume + 0.05f * maxVolume).coerceAtMost(maxVolume)
+        audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume.roundToInt(), 0)
+        syncDacVolume()
+        setVolumeKnobPosition()
     }
 
     private fun lowerByFivePercent() {
-        withUnregisteredVolumeObserver {
-            val currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 0f
-            val maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 1f
-            val newVolume = (currentVolume - 0.05f * maxVolume).coerceAtLeast(0f)
-            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume.roundToInt(), 0)
-            syncDacVolume()
-            setVolumeKnobPosition()
-        }
+        val currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 0f
+        val maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.toFloat() ?: 1f
+        val newVolume = (currentVolume - 0.05f * maxVolume).coerceAtLeast(0f)
+        audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume.roundToInt(), 0)
+        syncDacVolume()
+        setVolumeKnobPosition()
     }
 
     /**
@@ -493,6 +514,8 @@ class VolumeKnob : ScopedBottomSheetFragment() {
     override fun onDestroy() {
         stopVolumeRepeat()
         stopCloseRunnable()
+        closeHandler.removeCallbacksAndMessages(null)
+        volumeRepeatHandler.removeCallbacksAndMessages(null)
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

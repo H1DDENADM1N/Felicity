@@ -37,6 +37,7 @@ import app.simple.felicity.engine.managers.MediaPlaybackManager
 import app.simple.felicity.engine.managers.VisualizerManager
 import app.simple.felicity.engine.usb.UsbDacManager
 import app.simple.felicity.engine.utils.PcmInfoFormatter
+import app.simple.felicity.extensions.fragments.BasePlayerFragment.Companion.RAPID_SKIP_WINDOW_MS
 import app.simple.felicity.glide.util.ArtCoverDiag
 import app.simple.felicity.glide.util.AudioCoverUtils.DEFAULT_ART_DEBOUNCE_MS
 import app.simple.felicity.glide.util.AudioCoverUtils.cancelArtCover
@@ -574,7 +575,7 @@ abstract class BasePlayerFragment : MediaFragment() {
 
     private fun openMenu() {
         when (UserInterfacePreferences.getPlayerInterface()) {
-            UserInterfacePreferences.PLAYER_INTERFACE_DEFAULT,
+            UserInterfacePreferences.PLAYER_INTERFACE_SIMPLE,
             UserInterfacePreferences.PLAYER_INTERFACE_CAROUSEL -> {
                 openSongsMenu(
                         audios = MediaPlaybackManager.getSongs(),
@@ -705,6 +706,7 @@ abstract class BasePlayerFragment : MediaFragment() {
         if (!isBurst) {
             startWaveformLoad(audio)
         } else {
+            waveformViewModel.loadWaveform(audio, isBurst = true)
             handler.postDelayed(waveformLoadRunnable, WAVEFORM_DEBOUNCE_MS)
         }
     }

@@ -48,32 +48,39 @@ class WaveformViewModel @Inject constructor(
     private var currentUri: String? = null
     private var loadJob: Job? = null
 
+    /** True while the currently posted bars are a placeholder, not decoded samples. */
+    @Volatile
+    private var isGhostData = false
+
     /**
      * Returns a [LiveData] stream of normalized amplitude arrays.
      * Each emission contains one [Float] value per second of audio, in [0.0, 1.0].
      */
     fun getWaveformData(): LiveData<FloatArray> = waveformData
 
-    fun loadWaveform(audio: Audio) {
-        // Prevent redundant loading
-        if (audio.uri == currentUri && waveformData.value?.isNotEmpty() == true) return
+    fun loadWaveform(audio: Audio, isBurst: Boolean = false) {
+        // Prevent redundant loading if we already have the real waveform. A placeholder
+        // must never satisfy this check, otherwise a queued real decode would be skipped
+        // forever after a rapid skip.
+        if (audio.uri == currentUri && waveformData.value?.isNotEmpty() == true && !isGhostData) return
 
         // Track the current request; the `currentUri` check below only guards
         // requests within this ViewModel instance (a new player screen = a new instance).
         currentUri = audio.uri
 
-        // Audiobooks run for 20+ hours. Decoding the whole file just to draw a waveform
-        // would keep the CPU busy for minutes and produce a hundred thousand bars that
-        // are a pixel wide — so they get a lightweight placeholder instead.
-        if (audio.uri.isAudiobook()) {
-            postAudiobookData(audio)
-            return
-        }
-
         // Cancel a decode started earlier in this same ViewModel. Rapid navigation
         // across screens cannot be cancelled this way; the process-wide [decodeMutex]
         // below is what actually stops blocking decodes from piling up.
         loadJob?.cancel()
+
+        // Audiobooks run for 20+ hours. Decoding the whole file just to draw a waveform
+        // would keep the CPU busy for minutes and produce a hundred thousand bars that
+        // are a pixel wide — so they get a lightweight placeholder instead. The duration
+        // guard also catches long podcasts and other files not named like audiobooks.
+        if (audio.uri.isAudiobook() || audio.duration > MAX_WAVEFORM_DURATION) {
+            postAudiobookData(audio)
+            return
+        }
 
         postFlatData(audio) // Show the ghost waveform immediately while we load the real one
 
@@ -86,95 +93,102 @@ class WaveformViewModel @Inject constructor(
                 if (currentUri != audio.uri) return@withLock
 
                 runCatching {
-                val dao = AudioDatabase.getInstance(getApplication()).waveformDao()
+                    val dao = AudioDatabase.getInstance(getApplication()).waveformDao()
 
-                // DB-first: try to get the cached samples before touching the audio file
-                val cached = dao.getWaveformByHash(audio.hash)
-                if (cached != null) {
-                    val samples = cached.toFloatArray()
-                    if (samples.isNotEmpty() && currentUri == audio.uri) {
-                        waveformData.postValue(samples)
-                        return@runCatching
+                    // DB-first: try to get the cached samples before touching the audio file
+                    val cached = dao.getWaveformByHash(audio.hash)
+                    if (cached != null) {
+                        val samples = cached.toFloatArray()
+                        if (samples.isNotEmpty() && currentUri == audio.uri) {
+                            isGhostData = false
+                            waveformData.postValue(samples)
+                            return@runCatching
+                        }
                     }
-                }
 
-                // Nothing in the DB yet — decode the file and save the result.
-                // This guards re-loads inside the same ViewModel; across screens the
-                // mutex is what bounds native concurrency.
-                if (currentUri != audio.uri) return@runCatching
+                    // A rapid skip burst must not start fresh native decodes: each one is a
+                    // blocking call that can saturate the IO dispatcher. Keeping this after
+                    // the DB lookup means cached tracks still resolve instantly during a burst.
+                    if (isBurst) return@runCatching
 
-                val parcelFileDescriptor = getApplication<Application>()
-                    .contentResolver.openFileDescriptor(audio.uri.toUri(), "r")
-                    ?: throw IllegalArgumentException("Unable to open URI: ${audio.uri}")
-
-                try {
-                    val rawAmplitudes = getAmplituda()
-                        .processAudio(
-                                parcelFileDescriptor,
-                                Compress.withParams(Compress.AVERAGE, BARS_PER_SECOND),
-                                Cache.withParams(Cache.REUSE, audio.hash.toString())
-                        )
-                        .get() // Blocking call — serialized by decodeMutex
-                        .amplitudesAsList()
-
-                    parcelFileDescriptor.close()
-
+                    // Nothing in the DB yet — decode the file and save the result.
+                    // This guards re-loads inside the same ViewModel; across screens the
+                    // mutex is what bounds native concurrency.
                     if (currentUri != audio.uri) return@runCatching
 
-                    if (rawAmplitudes.isEmpty()) {
-                        waveformData.postValue(getRandomGhostData(audio.duration)) // Fallback to ghost data if extraction yields nothing
-                        return@runCatching
-                    }
+                    val parcelFileDescriptor = getApplication<Application>()
+                        .contentResolver.openFileDescriptor(audio.uri.toUri(), "r")
+                        ?: throw IllegalArgumentException("Unable to open URI: ${audio.uri}")
 
-                    // --- Deterministic Time-Based Downsampling ---
-
-                    val expectedBars = ((audio.duration / 1000f) * BARS_PER_SECOND).toInt().coerceAtLeast(1)
-
-                    val chunkedAmplitudes = FloatArray(expectedBars)
-                    val chunkSize = rawAmplitudes.size.toFloat() / expectedBars
-
-                    for (i in 0 until expectedBars) {
-                        val start = (i * chunkSize).toInt()
-                        val end = ((i + 1) * chunkSize).toInt().coerceAtMost(rawAmplitudes.size)
-
-                        var peakInChunk = 0
-                        for (j in start until end) {
-                            if (rawAmplitudes[j] > peakInChunk) {
-                                peakInChunk = rawAmplitudes[j]
-                            }
-                        }
-                        chunkedAmplitudes[i] = peakInChunk.toFloat()
-                    }
-
-                    // --- Final Normalization ---
-
-                    val maxPeak = chunkedAmplitudes.maxOrNull() ?: 1f
-                    val sampled = if (maxPeak > 0f) {
-                        FloatArray(expectedBars) { i ->
-                            chunkedAmplitudes[i] / maxPeak
-                        }
-                    } else {
-                        getRandomGhostData(audio.duration) // If all peaks are zero, return random ghost data to avoid a flatline
-                    }
-
-                    // Persist to DB so the next play of this track skips decoding entirely
-                    dao.insertWaveform(WaveformData.fromFloatArray(audio.hash, sampled))
-
-                    // Push the perfectly scaled array safely to the UI thread
-                    waveformData.postValue(sampled)
-
-                } catch (e: Exception) {
-                    Log.e(TAG, "Amplituda extraction failed on IO thread for ${audio.title}", e)
-                    if (currentUri == audio.uri) {
-                        postFlatData(audio) // Show the ghost waveform if extraction fails
-                    }
-                } finally {
                     try {
+                        val rawAmplitudes = getAmplituda()
+                            .processAudio(
+                                    parcelFileDescriptor,
+                                    Compress.withParams(Compress.AVERAGE, BARS_PER_SECOND),
+                                    Cache.withParams(Cache.REUSE, audio.hash.toString())
+                            )
+                            .get() // Blocking call — serialized by decodeMutex
+                            .amplitudesAsList()
+
                         parcelFileDescriptor.close()
+
+                        if (currentUri != audio.uri) return@runCatching
+
+                        if (rawAmplitudes.isEmpty()) {
+                            waveformData.postValue(getRandomGhostData(audio.duration)) // Fallback to ghost data if extraction yields nothing
+                            return@runCatching
+                        }
+
+                        // --- Deterministic Time-Based Downsampling ---
+
+                        val expectedBars = ((audio.duration / 1000f) * BARS_PER_SECOND).toInt().coerceAtLeast(1)
+
+                        val chunkedAmplitudes = FloatArray(expectedBars)
+                        val chunkSize = rawAmplitudes.size.toFloat() / expectedBars
+
+                        for (i in 0 until expectedBars) {
+                            val start = (i * chunkSize).toInt()
+                            val end = ((i + 1) * chunkSize).toInt().coerceAtMost(rawAmplitudes.size)
+
+                            var peakInChunk = 0
+                            for (j in start until end) {
+                                if (rawAmplitudes[j] > peakInChunk) {
+                                    peakInChunk = rawAmplitudes[j]
+                                }
+                            }
+                            chunkedAmplitudes[i] = peakInChunk.toFloat()
+                        }
+
+                        // --- Final Normalization ---
+
+                        val maxPeak = chunkedAmplitudes.maxOrNull() ?: 1f
+                        val sampled = if (maxPeak > 0f) {
+                            FloatArray(expectedBars) { i ->
+                                chunkedAmplitudes[i] / maxPeak
+                            }
+                        } else {
+                            getRandomGhostData(audio.duration) // If all peaks are zero, return random ghost data to avoid a flatline
+                        }
+
+                        // Persist to DB so the next play of this track skips decoding entirely
+                        dao.insertWaveform(WaveformData.fromFloatArray(audio.hash, sampled))
+
+                        // Push the perfectly scaled array safely to the UI thread
+                        isGhostData = false
+                        waveformData.postValue(sampled)
+
                     } catch (e: Exception) {
-                        Log.e(TAG, "Failed to close ParcelFileDescriptor for ${audio.uri}", e)
+                        Log.e(TAG, "Amplituda extraction failed on IO thread for ${audio.title}", e)
+                        if (currentUri == audio.uri) {
+                            postFlatData(audio) // Show the ghost waveform if extraction fails
+                        }
+                    } finally {
+                        try {
+                            parcelFileDescriptor.close()
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to close ParcelFileDescriptor for ${audio.uri}", e)
+                        }
                     }
-                }
                 }.getOrElse {
                     Log.e(TAG, "Unexpected error in loadWaveform for ${audio.title}", it)
                     if (currentUri == audio.uri) {
@@ -192,15 +206,17 @@ class WaveformViewModel @Inject constructor(
     fun resetWaveform() {
         loadJob?.cancel()
         currentUri = null
+        isGhostData = false
         waveformData.postValue(FloatArray(0))
     }
 
     private fun postFlatData(audio: Audio) {
+        isGhostData = true
         waveformData.postValue(getGhostData(audio.duration))
     }
 
     /**
-     * Posts a fixed-density placeholder for audiobooks.
+     * Posts a fixed-density placeholder for audiobooks and other long files.
      *
      * A regular track produces one bar per second, which is fine for a five-minute
      * song but turns a twenty-hour book into tens of thousands of sub-pixel bars.
@@ -208,6 +224,7 @@ class WaveformViewModel @Inject constructor(
      * position → bar mapping, since that mapping is purely proportional.
      */
     private fun postAudiobookData(audio: Audio) {
+        isGhostData = true
         waveformData.postValue(getGhostData(audio.duration, AUDIOBOOK_WAVEFORM_BARS))
     }
 
@@ -250,6 +267,13 @@ class WaveformViewModel @Inject constructor(
         private const val TAG = "WaveformViewModel"
 
         private const val BARS_PER_SECOND = 1
+
+        /**
+         * Maximum duration of a file to extract a real waveform. Files longer than this
+         * (e.g. audiobooks, podcasts) get the lightweight placeholder below. [isAudiobook]
+         * still handles named book files that happen to be shorter than this threshold.
+         */
+        private const val MAX_WAVEFORM_DURATION = 15 * 60 * 1000L // 15 minutes
 
         /**
          * Bar count used for the placeholder waveform of an audiobook. Roughly one

@@ -254,6 +254,21 @@ object MediaPlaybackManager {
         userWantsPlayback = wants
     }
 
+    /**
+     * The play/pause decision every engine rebuild must use.
+     *
+     * The old or failing player's own `playWhenReady` cannot be trusted around a decoder
+     * swap or an aborted crossfade: the active slot may be the prerolled incoming player,
+     * whose `playWhenReady` is still false because it was never started. The last reported
+     * intent survives the transition, so the rebuilt player must resume whenever the user
+     * had not paused — otherwise the track stops or the next one never starts (#191).
+     *
+     * @param playerPlayWhenReady the outgoing player's flag, read before teardown
+     */
+    fun resolvePlayWhenReady(playerPlayWhenReady: Boolean): Boolean {
+        return playerPlayWhenReady || isPlaybackActive()
+    }
+
     private val listeners = mutableSetOf<MediaStateListener>()
 
     // Current queue index. Setter also emits to observers when valid and changed.
@@ -417,19 +432,26 @@ object MediaPlaybackManager {
                 val shuffleOn = ShufflePreferences.isShuffleEnabled()
                 val activeQueue: List<Audio>
                 val newShuffledQueue: List<Audio>
+                val clampedPosition: Int
 
-                if (shuffleOn && isRestore.not()) {
-                    // Smart shuffle keeps artists spread out and anchors the tapped song first.
-                    val startSong = audios.getOrNull(position)
-                    val shuffled = smartShuffle(audios, { it.artist ?: "" }, startSong)
-                    activeQueue = shuffled
-                    newShuffledQueue = shuffled
+                if (shuffleOn) {
+                    if (isRestore) {
+                        activeQueue = audios
+                        newShuffledQueue = audios
+                        clampedPosition = position.coerceIn(0, (activeQueue.size - 1).coerceAtLeast(0))
+                    } else {
+                        // Smart shuffle keeps artists spread out and anchors the tapped song first.
+                        val startSong = audios.getOrNull(position)
+                        val shuffled = smartShuffle(audios, { it.artist ?: "" }, startSong)
+                        activeQueue = shuffled
+                        newShuffledQueue = shuffled
+                        clampedPosition = 0
+                    }
                 } else {
                     activeQueue = audios
                     newShuffledQueue = emptyList()
+                    clampedPosition = position.coerceIn(0, (activeQueue.size - 1).coerceAtLeast(0))
                 }
-
-                val clampedPosition = if (shuffleOn) 0 else position.coerceIn(0, activeQueue.size - 1)
 
                 val mediaItems = activeQueue.map { it.toMediaItem() }
 
