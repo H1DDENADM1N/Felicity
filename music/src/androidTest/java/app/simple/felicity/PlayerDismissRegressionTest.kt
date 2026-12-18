@@ -14,7 +14,7 @@ import app.simple.felicity.extensions.fragments.BasePlayerFragment
 import app.simple.felicity.extensions.fragments.ScopedFragment
 import app.simple.felicity.manager.SharedPreferences
 import app.simple.felicity.preferences.UserInterfacePreferences
-import app.simple.felicity.ui.player.DefaultPlayer
+import app.simple.felicity.ui.player.SimplePlayer
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -130,7 +130,7 @@ class PlayerDismissRegressionTest {
         scenario.onActivity { activity ->
             val home = topFragment(activity) as? ScopedFragment
                     ?: error("No ScopedFragment on top; cannot open the player")
-            home.openFragment(DefaultPlayer.newInstance(), BasePlayerFragment.TAG)
+            home.openFragment(SimplePlayer.newInstance(), BasePlayerFragment.TAG)
             activity.supportFragmentManager.executePendingTransactions()
         }
     }

@@ -3,16 +3,17 @@
     Runs the instrumented (on-device) tests of the modules that have real ones.
 
 .DESCRIPTION
-    Only six instrumented test classes carry assertions worth running; the eight
+    Seven instrumented test classes carry assertions worth running; the nine
     ExampleInstrumentedTest files are the Android Studio template stub (they assert the package
     name and nothing else), so they are deliberately not run.
 
-        music   MainActivitySmokeTest            5  launch / recreate / background / home fragment
-                PlayerDismissRegressionTest      2  #188 swipe-down must not leave a blank page
-                VolumeKnobInstrumentedTest       8  volume knob layout and hit area
-                AudioDatabaseMigrationTest       3  schema migration
-        engine  NativeResamplerInstrumentedTest  5  resampler rate/gain/silence/lazy release
-        shared  AlphabetIndexInstrumentedTest    9  alphabet index bar
+        music      MainActivitySmokeTest            5  launch / recreate / background / home fragment
+                   PlayerDismissRegressionTest      2  #188 swipe-down must not leave a blank page
+                   VolumeKnobInstrumentedTest       8  volume knob layout and hit area
+                   AudioDatabaseMigrationTest       3  schema migration
+        engine     NativeResamplerInstrumentedTest  5  resampler rate/gain/silence/lazy release
+        shared     AlphabetIndexInstrumentedTest    9  alphabet index bar
+        repository AudioParcelRoundTripTest         2  Audio Parcel read/write pair
 
     Gradle's connectedAndroidTest is not used: on AGP 9.4.1 the UTP runner reports "There were
     failing tests" even when every case passes, so its exit status cannot be trusted. Driving
@@ -28,7 +29,7 @@
     pwsh -File tools/regression/run-instrumented.ps1 -Class "*VolumeKnob*"
 #>
 param(
-    [ValidateSet("all", "music", "engine", "shared")]
+    [ValidateSet("all", "music", "engine", "shared", "repository")]
     [string[]]$Module = @("all"),
     [string[]]$Class = @(),
     [string]$JavaHome = "",
@@ -77,6 +78,15 @@ $catalog = @(
         TestPackage = "app.simple.felicity.shared.test"
         InstallsApp = $false
         Classes = @("app.simple.felicity.shared.utils.AlphabetIndexInstrumentedTest")
+    },
+    [pscustomobject]@{
+        Name = "repository"
+        BuildTasks = @(":repository:assembleDebugAndroidTest")
+        AppApk = ""
+        TestApk = "repository/build/outputs/apk/androidTest/debug/repository-debug-androidTest.apk"
+        TestPackage = "app.simple.felicity.repository.test"
+        InstallsApp = $false
+        Classes = @("app.simple.felicity.repository.models.AudioParcelRoundTripTest")
     }
 )
 

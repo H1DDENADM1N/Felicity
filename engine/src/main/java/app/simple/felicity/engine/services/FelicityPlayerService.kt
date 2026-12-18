@@ -980,6 +980,10 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
         playbackParamsJob?.cancel()
         playbackParamsJob = serviceScope.launch(Dispatchers.Main) {
             delay(RAPID_SUCCESSION_DEBOUNCE_DURATION.milliseconds) // Debounce rapid back-to-back updates
+            // The debounce window can outlive the service (e.g. the user closes the player
+            // right after changing speed). The player getter throws once it is released, so
+            // a pending adjustment must be dropped rather than crash the process.
+            if (!isPlayerInitialized) return@launch
             val pitchMultiplier = 2f.pow(pitchSemitones / 12f).coerceIn(0.5f, 2.0f)
             player.playbackParameters = PlaybackParameters(speed, pitchMultiplier)
         }

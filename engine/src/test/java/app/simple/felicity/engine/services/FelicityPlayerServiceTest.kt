@@ -65,8 +65,20 @@ class FelicityPlayerServiceTest {
         assertNoPlayerFailure()
     }
 
+    @Test
+    fun `debounced speed and pitch change is skipped after teardown`() {
+        // Upstream's debounce fires 400 ms later. On a real device the volume-knob test
+        // closes the player inside that window; the player getter then throws
+        // "Player not initialized" and crashes the process unless the pending write
+        // checks isPlayerInitialized first.
+        invoke("applyPlaybackParameters", floatArrayOf(1.5f, 2f), Float::class.java, Float::class.java)
+        shadowOf(Looper.getMainLooper()).idleFor(500L, TimeUnit.MILLISECONDS)
+
+        assertNoPlayerFailure()
+    }
+
     private fun assertNoPlayerFailure() {
-        assertTrue("Debounced save must not touch a released player: $failures", failures.isEmpty())
+        assertTrue("Debounced write must not touch a released player: $failures", failures.isEmpty())
     }
 
     private fun field(name: String): Field {
@@ -77,6 +89,13 @@ class FelicityPlayerServiceTest {
         val method: Method = FelicityPlayerService::class.java.getDeclaredMethod(name)
         method.isAccessible = true
         method.invoke(service)
+    }
+
+    /** Reflection helper for private methods with primitive arguments. */
+    private fun invoke(name: String, args: FloatArray, vararg types: Class<*>) {
+        val method: Method = FelicityPlayerService::class.java.getDeclaredMethod(name, *types)
+        method.isAccessible = true
+        method.invoke(service, *args.map { it as Any }.toTypedArray())
     }
 
     private fun allocateWithoutConstructor(): FelicityPlayerService {

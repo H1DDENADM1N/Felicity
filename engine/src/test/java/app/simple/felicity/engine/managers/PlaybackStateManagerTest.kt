@@ -189,6 +189,68 @@ class PlaybackStateManagerTest {
         assertEquals(4, PlaybackStateManager.getActiveQueueId(db))
     }
 
+    @Test
+    fun `save persists the origin page key so a cold restore keeps page attribution`() = runBlocking {
+        insertSongs(1, 2, 3)
+
+        PlaybackStateManager.savePlaybackState(
+                db = db,
+                queueHash = hashesOf(1, 2, 3),
+                index = 0,
+                position = 1_200L,
+                shuffle = false,
+                repeat = 0,
+                activeQueueId = 1,
+                originPageKey = "album:77"
+        )
+
+        val state = PlaybackStateManager.fetchPlaybackState(db)!!
+        assertEquals("album:77", state.originPageKey)
+    }
+
+    @Test
+    fun `an empty origin page key is persisted for queues started outside a page`() = runBlocking {
+        insertSongs(1, 2)
+
+        PlaybackStateManager.savePlaybackState(
+                db = db,
+                queueHash = hashesOf(1, 2),
+                index = 0,
+                position = 0L,
+                shuffle = false,
+                repeat = 0
+        )
+
+        // Ordinary queue changes pass the default empty string; it must round-trip as
+        // empty rather than null so a restore can tell "no page" apart from legacy rows.
+        assertEquals("", PlaybackStateManager.fetchPlaybackState(db)!!.originPageKey)
+    }
+
+    @Test
+    fun `save archives the active slot in the same pass as the live queue`() = runBlocking {
+        // Upstream's app-clear fix (#1f40b042) moved the queue write and the archive
+        // mirror into one transaction. If the archive is skipped, switching slots later
+        // loses the queue the user was listening to. Pin that both are written together.
+        insertSongs(1, 2, 3)
+        val slot = 3
+
+        PlaybackStateManager.savePlaybackState(
+                db = db,
+                queueHash = hashesOf(1, 2, 3),
+                index = 2,
+                position = 9_000L,
+                shuffle = false,
+                repeat = 0,
+                activeQueueId = slot
+        )
+
+        // Live queue and archived slot must agree, including the resume position.
+        assertEquals(hashesOf(1, 2, 3), db.playbackQueueDao().getQueue().map { it.audioHash })
+        val archived = db.savedQueueDao().getQueue(slot)
+        assertEquals(3, archived.size)
+        assertTrue(archived.all { it.lastPosition == 2 && it.lastSeek == 9_000L })
+    }
+
     private suspend fun saveQueue(ids: List<Long>) {
         PlaybackStateManager.savePlaybackState(
                 db = db,

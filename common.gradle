@@ -3,6 +3,10 @@
 
 // Only Project and Settings build scripts can contain plugins {} blocks
 apply plugin: 'com.google.devtools.ksp'
+// Coverage is the one number the regression suite cannot produce by inspection:
+// coverage.ps1 runs :<module>:koverXmlReport for each module, which requires
+// the plugin to be applied here. Keep this in sync with build.gradle's declaration.
+apply plugin: 'org.jetbrains.kotlinx.kover'
 
 ext {
     // Common declarations goes here

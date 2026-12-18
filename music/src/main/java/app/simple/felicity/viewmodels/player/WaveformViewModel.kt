@@ -26,6 +26,34 @@ import kotlin.math.sin
 import kotlin.random.Random.Default.nextFloat
 
 /**
+ * Pure decisions behind waveform loading, kept separate from [WaveformViewModel] so they
+ * can be regression-tested on the JVM without a native Amplituda decoder or a Room database.
+ *
+ * The placeholder path is the one both sides of the upstream merge cared about: the fork
+ * keys off the `.m4b` container (an actual audiobook), upstream keys off a 15-minute
+ * duration cap (long podcasts). This fork uses both — a named book is always a placeholder,
+ * and any other file longer than the cap gets one too.
+ */
+internal object WaveformPolicy {
+    /** Files longer than this get a placeholder instead of a full native decode. */
+    const val MAX_WAVEFORM_DURATION = 15 * 60 * 1000L // 15 minutes
+
+    /** Bar count cap for a long-file placeholder — roughly one bar per 30s of a ten-hour book. */
+    const val AUDIOBOOK_WAVEFORM_BARS = 1200
+
+    /** True when [uri]/[durationMs] must use a placeholder rather than a native decode. */
+    fun shouldUsePlaceholder(uri: String, durationMs: Long): Boolean {
+        return uri.isAudiobook() || durationMs > MAX_WAVEFORM_DURATION
+    }
+
+    /** Bar count for a flat placeholder, capped at [maxBars] when it is positive. */
+    fun ghostBarCount(durationMs: Long, maxBars: Int = 0): Int {
+        val seconds = (durationMs / 1000).toInt().coerceAtLeast(1)
+        return if (maxBars > 0) seconds.coerceAtMost(maxBars) else seconds
+    }
+}
+
+/**
  * ViewModel responsible for loading and exposing per-second amplitude data
  * for the currently playing audio track.
  *
@@ -77,7 +105,7 @@ class WaveformViewModel @Inject constructor(
         // would keep the CPU busy for minutes and produce a hundred thousand bars that
         // are a pixel wide — so they get a lightweight placeholder instead. The duration
         // guard also catches long podcasts and other files not named like audiobooks.
-        if (audio.uri.isAudiobook() || audio.duration > MAX_WAVEFORM_DURATION) {
+        if (WaveformPolicy.shouldUsePlaceholder(audio.uri, audio.duration)) {
             postAudiobookData(audio)
             return
         }
@@ -225,13 +253,11 @@ class WaveformViewModel @Inject constructor(
      */
     private fun postAudiobookData(audio: Audio) {
         isGhostData = true
-        waveformData.postValue(getGhostData(audio.duration, AUDIOBOOK_WAVEFORM_BARS))
+        waveformData.postValue(getGhostData(audio.duration, WaveformPolicy.AUDIOBOOK_WAVEFORM_BARS))
     }
 
     private fun getGhostData(durationMs: Long, maxBars: Int = 0): FloatArray {
-        val seconds = (durationMs / 1000).toInt().coerceAtLeast(1)
-        val bars = if (maxBars > 0) seconds.coerceAtMost(maxBars) else seconds
-        return FloatArray(bars) { 0.05f }
+        return FloatArray(WaveformPolicy.ghostBarCount(durationMs, maxBars)) { 0.05f }
     }
 
     private fun getRandomGhostData(durationMs: Long): FloatArray {
@@ -267,20 +293,6 @@ class WaveformViewModel @Inject constructor(
         private const val TAG = "WaveformViewModel"
 
         private const val BARS_PER_SECOND = 1
-
-        /**
-         * Maximum duration of a file to extract a real waveform. Files longer than this
-         * (e.g. audiobooks, podcasts) get the lightweight placeholder below. [isAudiobook]
-         * still handles named book files that happen to be shorter than this threshold.
-         */
-        private const val MAX_WAVEFORM_DURATION = 15 * 60 * 1000L // 15 minutes
-
-        /**
-         * Bar count used for the placeholder waveform of an audiobook. Roughly one
-         * bar per 30 seconds of a ten-hour book, which reads well on screen and
-         * keeps the drawing loop cheap.
-         */
-        private const val AUDIOBOOK_WAVEFORM_BARS = 1200
 
         /**
          * Serializes waveform decoding across every ViewModel in the process.

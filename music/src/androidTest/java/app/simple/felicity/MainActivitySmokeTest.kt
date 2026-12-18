@@ -18,7 +18,7 @@ import app.simple.felicity.ui.home.ArtFlowHome
 import app.simple.felicity.ui.home.Dashboard
 import app.simple.felicity.ui.home.SimpleHome
 import app.simple.felicity.ui.home.TiledHome
-import app.simple.felicity.ui.player.DefaultPlayer
+import app.simple.felicity.ui.player.SimplePlayer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -130,7 +130,7 @@ class MainActivitySmokeTest {
 
                 val home = activity.supportFragmentManager
                         .findFragmentById(R.id.fragment_container) as ScopedFragment
-                home.openFragment(DefaultPlayer.newInstance(), BasePlayerFragment.TAG)
+                home.openFragment(SimplePlayer.newInstance(), BasePlayerFragment.TAG)
                 activity.supportFragmentManager.executePendingTransactions()
             }
 

@@ -22,7 +22,7 @@ import app.simple.felicity.extensions.fragments.BasePlayerFragment
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
- * Default player interface. Inflates [FragmentDefaultPlayerBinding] and wires each
+ * Default player interface. Inflates [FragmentSimplePlayerBinding] and wires each
  * abstract view property in [BasePlayerFragment] to the corresponding binding field.
  * All playback, seekbar, visualizer, and album-art-pager logic is inherited from the
  * base class.

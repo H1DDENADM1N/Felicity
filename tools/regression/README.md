@@ -12,22 +12,25 @@ in `fixtures/`. Evidence is *written* to `dist/regression/<RunId>/`.
 
 ## What is tested
 
-**JVM unit tests - 365 cases, 9 modules.** Every module that has a `src/test` source set is run,
-including the three CI never touches (`theme`, `milkdrop`, `preferences`). Nine of the 365 are the
-Android Studio `assertEquals(4, 2 + 2)` template stubs, one per module, so the count that carries
-real assertions is **356**.
+**JVM unit tests - 406 cases, 9 modules.** Every module that has a `src/test` source set is run,
+including the three CI never touches (`theme`, `milkdrop`, `preferences`). Music has two flavours and the runner/CI execute both: `testFossDebugUnitTest` covers the 57
+common `src/test` cases, and `testPlayDebugUnitTest` runs those same 57 plus the 4 in `src/testPlay`
+(so its task total is 61 — the 4 flavour-only cases are the ones counted in the 406 below).
+Nine of the 406 are the Android Studio `assertEquals(4, 2 + 2)` template stubs, one per module, so
+the count that carries real assertions is **397**. The upstream sync `9447cb1c` added the engine
+state-machine/service tests, the repository Audio Parcel round-trip, and the Play `SecurityTest`.
 
 | module | tests | module | tests |
 | --- | --- | --- | --- |
 | shared | 31 | preferences | 7 |
-| core | 12 | theme | 1 |
-| repository | 155 | milkdrop | 1 |
-| decorations | 59 | music | 50 |
-| engine | 49 | | |
+| core | 18 | theme | 1 |
+| repository | 163 | milkdrop | 1 |
+| decorations | 62 | music/foss | 57 |
+| engine | 62 | music/play (flavour-only) | 4 |
 
 `theme` and `milkdrop` have nothing but the stub - treat their 1 as 0 when reasoning about coverage.
 
-**Instrumented tests - 31 cases, 6 classes.** Nine further `ExampleInstrumentedTest` files exist
+**Instrumented tests - 34 cases, 7 classes.** Nine further `ExampleInstrumentedTest` files exist
 (one per module); they are the Android Studio template stub asserting only the package name, so
 they are deliberately not run - they cannot catch a regression.
 
@@ -36,7 +39,8 @@ they are deliberately not run - they cannot catch a regression.
 | music | `MainActivitySmokeTest` | 5 | launch, recreate, background/foreground, home fragment survives |
 | music | `PlayerDismissRegressionTest` | 2 | #188 swipe-down must not leave a blank page |
 | music | `VolumeKnobInstrumentedTest` | 8 | volume knob layout and hit area |
-| music | `AudioDatabaseMigrationTest` | 2 | schema migration |
+| music | `AudioDatabaseMigrationTest` | 3 | schema migration |
+| repository | `AudioParcelRoundTripTest` | 2 | Audio Parcel read/write pair (added by upstream `9447cb1c`) |
 | engine | `NativeResamplerInstrumentedTest` | 5 | resampler rate/gain/silence/lazy release |
 | shared | `AlphabetIndexInstrumentedTest` | 9 | alphabet index bar |
 

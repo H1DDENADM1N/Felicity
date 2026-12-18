@@ -8,8 +8,8 @@
     module that has a src/test source set, then reads the JUnit XML reports so the summary is
     based on test cases, not on Gradle's exit code.
 
-    Task names differ: music has flavours, so its task is testFossDebugUnitTest; the rest use
-    testDebugUnitTest.
+    Task names differ: music has flavours, so it runs both testFossDebugUnitTest and
+    testPlayDebugUnitTest (the latter holds SecurityTest); the rest use testDebugUnitTest.
 
     --no-configuration-cache is required: on AGP 9.4.1 the configuration cache cannot serialize
     the merge*UnitTestResources task when includeAndroidResources is on, and gradle.properties
@@ -46,8 +46,14 @@ $allModules = @(
     [pscustomobject]@{ Name = "preferences"; Task = "testDebugUnitTest";      Flavour = $false },
     [pscustomobject]@{ Name = "theme";       Task = "testDebugUnitTest";      Flavour = $false },
     [pscustomobject]@{ Name = "milkdrop";    Task = "testDebugUnitTest";      Flavour = $false },
-    [pscustomobject]@{ Name = "music";       Task = "testFossDebugUnitTest";  Flavour = $true }
-) | Where-Object { Test-Path (Join-Path $repoRoot "$($_.Name)/src/test") }
+    [pscustomobject]@{ Name = "music";       Task = "testFossDebugUnitTest";  Flavour = $true },
+    [pscustomobject]@{ Name = "music";       Task = "testPlayDebugUnitTest";  Flavour = $true }
+) | Where-Object {
+    # Play tests live in src/testPlay, not src/test, so allow either source set.
+    $hasUnit = Test-Path (Join-Path $repoRoot "$($_.Name)/src/test")
+    $hasPlay = $_.Task -like "*Play*" -and (Test-Path (Join-Path $repoRoot "$($_.Name)/src/testPlay"))
+    $hasUnit -or $hasPlay
+}
 
 $selected = if ($Module.Count -gt 0) {
     $allModules | Where-Object { $Module -contains $_.Name }
@@ -64,8 +70,16 @@ foreach ($m in $selected) {
     }
 }
 
+# Display label: show the flavour for music so two rows are not both just "music".
+foreach ($m in $selected) {
+    $label = if ($m.Flavour) {
+        if ($m.Task -like "*Play*") { "music/play" } else { "music/foss" }
+    } else { $m.Name }
+    $m | Add-Member -NotePropertyName Label -NotePropertyValue $label -Force
+}
+
 Write-Output ""
-Write-Output "=== unit tests: $($selected.Name -join ', ') ==="
+Write-Output "=== unit tests: $($selected.Label -join ', ') ==="
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $gradleArgs = @($tasks) + @("--no-daemon", "--no-configuration-cache", "--console=plain")
 if (-not $FailFast) { $gradleArgs += "--continue" }
@@ -88,7 +102,7 @@ foreach ($m in $selected) {
         # A module with no report either has no tests in this variant or failed to build.
         $state = if ($gradleExit -ne 0) { "FAIL (no report - build or task error)" } else { "SKIP (no tests)" }
         if ($gradleExit -ne 0) { $moduleFailures++ }
-        Write-Output ("{0,-12} {1}" -f $m.Name, $state)
+        Write-Output ("{0,-12} {1}" -f $m.Label, $state)
         continue
     }
     $t = 0; $f = 0; $s = 0
@@ -100,7 +114,7 @@ foreach ($m in $selected) {
     }
     $totalTests += $t; $totalFailed += $f; $totalSkipped += $s
     if ($f -gt 0) { $moduleFailures++ }
-    Write-Output ("{0,-12} {1,3} tests  {2}  ({3} skipped)" -f $m.Name, $t, $(if ($f -eq 0) { "PASS" } else { "FAIL ($f)" }), $s)
+    Write-Output ("{0,-12} {1,3} tests  {2}  ({3} skipped)" -f $m.Label, $t, $(if ($f -eq 0) { "PASS" } else { "FAIL ($f)" }), $s)
 }
 
 Write-Output ""
