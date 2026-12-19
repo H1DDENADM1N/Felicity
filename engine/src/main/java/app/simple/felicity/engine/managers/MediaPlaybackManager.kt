@@ -88,6 +88,18 @@ object MediaPlaybackManager {
 
     // Single app-scoped Main dispatcher scope to avoid leaking ad-hoc scopes
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    
+    init {
+        scope.launch {
+            AudioDatabase.deletedAudioFlow.collect { deletedIds ->
+                for (i in songs.indices.reversed()) {
+                    if (deletedIds.contains(songs[i].id)) {
+                        removeQueueItemSilently(i)
+                    }
+                }
+            }
+        }
+    }
 
     private var mediaController: MediaController? = null
 
