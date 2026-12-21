@@ -28,6 +28,7 @@ import app.simple.felicity.decorations.toggles.FelicityButtonGroup.Companion.But
 import app.simple.felicity.decorations.toggles.FelicitySwitch
 import app.simple.felicity.decorations.views.AppHeader
 import app.simple.felicity.dialogs.app.StatusBarLyricsColorPicker
+import app.simple.felicity.engine.usb.UsbDacDriver
 import app.simple.felicity.enums.PreferenceType
 import app.simple.felicity.models.ButtonGroupState
 import app.simple.felicity.models.Preference
@@ -512,6 +513,54 @@ abstract class BasePreferenceFragment : MediaFragment() {
                 }
         )
 
+        // Carousel pager animation
+        val carouselAnimation = Preference(
+                title = R.string.carousel_animation,
+                summary = R.string.carousel_animation_summary,
+                icon = R.drawable.ic_carousel,
+                type = PreferenceType.POPUP,
+                valueProvider = {
+                    when (PlayerPreferences.getCarouselAnimation()) {
+                        PlayerPreferences.CAROUSEL_ANIMATION_DEPTH -> getString(R.string.depth)
+                        PlayerPreferences.CAROUSEL_ANIMATION_FADE -> getString(R.string.fade)
+                        PlayerPreferences.CAROUSEL_ANIMATION_ARTFLOW -> getString(R.string.artflow)
+                        else -> getString(R.string.tilt)
+                    }
+                },
+                onPreferenceAction = { view, callback ->
+                    SharedScrollViewPopup(
+                            container = requireContainerView(),
+                            anchorView = view,
+                            menuItems = listOf(
+                                    PopupMenuItem(title = R.string.depth),
+                                    PopupMenuItem(title = R.string.fade),
+                                    PopupMenuItem(title = R.string.tilt),
+                                    PopupMenuItem(title = R.string.artflow),
+                            ),
+                            onMenuItemClick = {
+                                when (it) {
+                                    R.string.depth -> {
+                                        PlayerPreferences.setCarouselAnimation(PlayerPreferences.CAROUSEL_ANIMATION_DEPTH)
+                                        (view as TextView).text = getString(R.string.depth)
+                                    }
+                                    R.string.fade -> {
+                                        PlayerPreferences.setCarouselAnimation(PlayerPreferences.CAROUSEL_ANIMATION_FADE)
+                                        (view as TextView).text = getString(R.string.fade)
+                                    }
+                                    R.string.tilt -> {
+                                        PlayerPreferences.setCarouselAnimation(PlayerPreferences.CAROUSEL_ANIMATION_TILT)
+                                        (view as TextView).text = getString(R.string.tilt)
+                                    }
+                                    R.string.artflow -> {
+                                        PlayerPreferences.setCarouselAnimation(PlayerPreferences.CAROUSEL_ANIMATION_ARTFLOW)
+                                        (view as TextView).text = getString(R.string.artflow)
+                                    }
+                                }
+                            }
+                    ).show()
+                }
+        )
+
         val lyricsToggle = Preference(
                 title = R.string.lyrics,
                 summary = R.string.show_lyrics_summary,
@@ -664,6 +713,7 @@ abstract class BasePreferenceFragment : MediaFragment() {
         preferences.add(homeInterface)
         preferences.add(playerHeader)
         preferences.add(playerInterface)
+        preferences.add(carouselAnimation)
         preferences.add(lyricsToggle)
         preferences.add(statusBarLyrics)
         preferences.add(stackMediaControlsToggle)
@@ -1471,13 +1521,26 @@ abstract class BasePreferenceFragment : MediaFragment() {
                 }
         )
 
+        val dacWarning = Preference(
+                type = PreferenceType.WARN,
+                title = R.string.dac_warning_summary
+        )
+
         val usbDacControl = Preference(
                 title = R.string.usb_dac,
                 summary = R.string.usb_dac_control_summary,
                 icon = R.drawable.ic_usb,
                 type = PreferenceType.SWITCH,
                 onPreferenceAction = { view, callback ->
-                    AudioPreferences.setUsbDac((view as FelicitySwitch).isChecked)
+                    val isChecked = (view as FelicitySwitch).isChecked
+                    AudioPreferences.setUsbDac(isChecked)
+                    val driver = UsbDacDriver.getInstance(requireContext())
+                    if (isChecked) {
+                        driver.attach()
+                        driver.checkForExistingDac()
+                    } else {
+                        driver.detach()
+                    }
                 },
                 valueProvider = Supplier {
                     AudioPreferences.isUsbDacEnabled()
@@ -1715,9 +1778,8 @@ abstract class BasePreferenceFragment : MediaFragment() {
         preferences.add(fallbackToSWToggle)
         preferences.add(outputHeader)
         preferences.add(sinkPopup)
-        if (BuildConfig.DEBUG) {
-            preferences.add(usbDacControl)
-        }
+        preferences.add(usbDacControl)
+        preferences.add(dacWarning)
         preferences.add(hiresToggle)
         preferences.add(crossfadeHeader)
         preferences.add(crossfadeToggle)
