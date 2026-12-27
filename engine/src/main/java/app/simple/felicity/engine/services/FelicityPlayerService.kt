@@ -90,6 +90,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
@@ -159,17 +160,148 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
      */
     private var wasPlayingBeforeTransition: Boolean = false
 
-    /**
-     * Holds the media ID of a song that needs its play recorded once the player actually
-     * starts playing. This happens when a new queue is set — ExoPlayer fires the item
-     * transition callback before [Player.play] is called, so [Player.playWhenReady] is
-     * still false at that moment and the play would be silently missed. We park the ID here
-     * and flush it as soon as playback begins.
-     */
-    private var pendingPlayRecordMediaId: String? = null
+    private var sessionMediaId: String? = null
+    private var sessionAudioHash: Long = 0L
+    private var sessionStartEpochMs: Long = 0L
+    private var sessionSegmentStartElapsedMs: Long = 0L
+    private var sessionListenedMs: Long = 0L
+    private var sessionUnflushedDurationMs: Long = 0L
+    private var sessionPlayRecorded = false
+    private var sessionCompleteRecorded = false
+
+    /** Whether the current session's track has produced audio at least once. */
+    private var sessionHeard = false
+
+    /** Tracks that failed to play in a row, without any track becoming ready in between. */
+    private val playbackFailureGuard = PlaybackFailureGuard()
+    private var sessionPendingReplay = false
+    private var historyRowIdDeferred: kotlinx.coroutines.Deferred<Long>? = null
+    private var isRebuildingPlayer = false
+
+    private fun startSessionTracking(mediaId: String?, hash: Long, isReplay: Boolean = false) {
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val nowEpoch = System.currentTimeMillis()
+        sessionMediaId = mediaId
+        sessionAudioHash = hash
+        sessionStartEpochMs = nowEpoch
+        sessionSegmentStartElapsedMs = nowElapsed
+        sessionListenedMs = 0L
+        sessionUnflushedDurationMs = 0L
+        sessionPlayRecorded = false
+        sessionCompleteRecorded = false
+        sessionPendingReplay = isReplay
+        historyRowIdDeferred = null
+        // Gapless transitions never re-fire onIsPlayingChanged, so pick up the current state here.
+        sessionHeard = ::playerManager.isInitialized && playerManager.activePlayer?.isPlaying == true
+    }
+
+    private fun finalizeSession(completed: Boolean) {
+        if (sessionAudioHash != 0L) {
+            flushSessionDurationAndCheckThreshold(completed)
+            sessionMediaId = null
+            sessionAudioHash = 0L
+            historyRowIdDeferred = null
+        }
+    }
+
+    private fun flushSessionDurationAndCheckThreshold(completed: Boolean, blocking: Boolean = false) {
+        if (sessionAudioHash == 0L || isRebuildingPlayer) return
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val currentPlayer = if (::playerManager.isInitialized) playerManager.activePlayer else null
+
+        if (currentPlayer?.isPlaying == true) {
+            val delta = nowElapsed - sessionSegmentStartElapsedMs
+            if (delta > 0) {
+                sessionListenedMs += delta
+                sessionUnflushedDurationMs += delta
+            }
+            sessionSegmentStartElapsedMs = nowElapsed
+        } else {
+            sessionSegmentStartElapsedMs = nowElapsed // reset anchor anyway
+        }
+
+        val durationToFlush = sessionUnflushedDurationMs
+        sessionUnflushedDurationMs = 0L
+
+        val hash = sessionAudioHash
+        // A track that failed to load can still be transitioned away from as "completed".
+        val isComplete = PlaybackSessionPolicy.isComplete(completed, sessionHeard, sessionCompleteRecorded)
+
+        if (completed && sessionHeard && !sessionCompleteRecorded) {
+            sessionCompleteRecorded = true
+            if (blocking) {
+                runBlocking(Dispatchers.IO) {
+                    songStatRepository.recordComplete(hash)
+                }
+            } else {
+                serviceScope.launch(Dispatchers.IO) {
+                    songStatRepository.recordComplete(hash)
+                }
+            }
+        }
+
+        val currentDuration = currentItemDurationMs
+        val shouldRecordPlay = PlaybackSessionPolicy.shouldRecordPlay(
+                sessionListenedMs, currentDuration, isComplete, sessionPlayRecorded)
+
+        val deferredRowId = historyRowIdDeferred
+        val playListened = sessionListenedMs
+        val pendingReplay = sessionPendingReplay
+        if (shouldRecordPlay) {
+            sessionPlayRecorded = true
+            sessionPendingReplay = false
+        }
+
+        if (durationToFlush == 0L && !shouldRecordPlay && !completed) return
+
+        val job: suspend () -> Unit = {
+            if (durationToFlush > 0) {
+                songStatRepository.addPlayDuration(hash, durationToFlush)
+            }
+            if (shouldRecordPlay) {
+                val rowId = songStatRepository.recordPlay(hash)
+                if (rowId != -1L) {
+                    if (pendingReplay) {
+                        songStatRepository.recordReplay(hash)
+                    }
+                    songStatRepository.updatePlayHistorySession(rowId, playListened, isComplete)
+                }
+            } else if (deferredRowId != null) {
+                val rowId = deferredRowId.await()
+                if (rowId != -1L) {
+                    songStatRepository.updatePlayHistorySession(rowId, playListened, isComplete)
+                }
+            }
+        }
+
+        if (blocking) {
+            runBlocking(Dispatchers.IO) {
+                job()
+            }
+        } else {
+            if (shouldRecordPlay) {
+                historyRowIdDeferred = serviceScope.async(Dispatchers.IO) {
+                    if (durationToFlush > 0) songStatRepository.addPlayDuration(hash, durationToFlush)
+                    val rowId = songStatRepository.recordPlay(hash)
+                    if (rowId != -1L) {
+                        if (pendingReplay) songStatRepository.recordReplay(hash)
+                        songStatRepository.updatePlayHistorySession(rowId, playListened, isComplete)
+                    }
+                    rowId
+                }
+            } else {
+                serviceScope.launch(Dispatchers.IO) { job() }
+            }
+        }
+    }
+
+    private fun getAudioHashFromCache(mediaId: String?): Long {
+        if (mediaId == null) return 0L
+        val audioId = mediaId.toLongOrNull() ?: return 0L
+        return cachedSongList.find { it.id == audioId }?.hash ?: 0L
+    }
 
     /**
-     * The duration of the song that is CURRENTLY loaded and ready to play, kept fresh by
      * reading [player.duration] once the player reaches STATE_READY (the only state where
      * the duration is guaranteed to be accurate).
      *
@@ -798,6 +930,14 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
      * Shared helper used by the fallback logic.
      */
     private fun skipOrRestartTrack() {
+        // Every track in the queue has failed (e.g. storage unmounted), so stop cycling.
+        // While paused the guard leaves both the failure count and the queue position alone.
+        if (playbackFailureGuard.onFailure(player.playWhenReady, player.mediaItemCount)) {
+            player.pause()
+            return
+        }
+        if (!player.playWhenReady) return
+
         if (player.hasNextMediaItem()) {
             player.seekToNextMediaItem()
             Log.i(TAG, "Skipped to next track after decoder failure.")
@@ -1029,12 +1169,21 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             }
 
             if (isPlaying) {
+                sessionHeard = true
                 MediaPlaybackManager.notifyPlaybackState(MediaConstants.PLAYBACK_PLAYING)
                 // Audio is actually flowing, so the user's intent must be "play" regardless
                 // of how playback started (cold-start restore, notification, headset, ...).
                 // Only the positive direction is safe to infer here: isPlaying=false also
                 // occurs during BUFFERING, which must NOT be treated as a user pause.
                 MediaPlaybackManager.setUserWantsPlayback(true)
+                val currentId = player.currentMediaItem?.mediaId
+                if (currentId != null && sessionMediaId == null) {
+                    val hash = getAudioHashFromCache(currentId)
+                    // The new session reads isPlaying itself, so it is marked as heard.
+                    if (hash != 0L) startSessionTracking(currentId, hash, false)
+                } else if (currentId != null) {
+                    sessionSegmentStartElapsedMs = android.os.SystemClock.elapsedRealtime()
+                }
                 startPeriodicStateSaving()
                 startSnapshotPulse() // internally calls buildAndPushSnapshot() immediately, no need to call it again here
                 broadcastWidgetUpdate()
@@ -1048,12 +1197,15 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
                 sendBroadcast(
                         Intent(StatusBarLyricsConstants.ACTION_START).setPackage(packageName)
                 )
-            } else if (player.playbackState == Player.STATE_READY) {
-                MediaPlaybackManager.notifyPlaybackState(MediaConstants.PLAYBACK_PAUSED)
-                stopPeriodicStateSaving()
-                stopSnapshotPulse()
-                savePlaybackStateToDatabase() // Save immediately when paused
-                broadcastWidgetUpdate()
+            } else {
+                flushSessionDurationAndCheckThreshold(false)
+                if (player.playbackState == Player.STATE_READY) {
+                    MediaPlaybackManager.notifyPlaybackState(MediaConstants.PLAYBACK_PAUSED)
+                    stopPeriodicStateSaving()
+                    stopSnapshotPulse()
+                    savePlaybackStateToDatabase() // Save immediately when paused
+                    broadcastWidgetUpdate()
+                }
             }
         }
 
@@ -1078,20 +1230,10 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             }
 
             if (playWhenReady) {
-                // If there's a song that was waiting for playback to start, record its play now.
-                // This covers the case where a new queue is created and play() is called after
-                // the item transition callback already fired (with playWhenReady still false).
-                val deferredMediaId = pendingPlayRecordMediaId
-                if (deferredMediaId != null) {
-                    pendingPlayRecordMediaId = null
-                    val audioId = deferredMediaId.toLongOrNull()
-                    if (audioId != null) {
-                        serviceScope.launch(Dispatchers.IO) {
-                            val audio = audioRepository.getAudioById(audioId) ?: return@launch
-                            songStatRepository.recordPlay(audio.hash)
-                            Log.d(TAG, "Deferred play recorded for: ${audio.title}")
-                        }
-                    }
+                if (sessionMediaId == null && player.currentMediaItem != null) {
+                    val mediaId = player.currentMediaItem!!.mediaId
+                    val hash = getAudioHashFromCache(mediaId)
+                    if (hash != 0L) startSessionTracking(mediaId, hash, false)
                 }
             }
 
@@ -1114,6 +1256,7 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             when (playbackState) {
                 Player.STATE_BUFFERING -> MediaPlaybackManager.notifyPlaybackState(MediaConstants.PLAYBACK_BUFFERING)
                 Player.STATE_READY -> {
+                    playbackFailureGuard.onTrackReady()
                     // Emit the dedicated ready event first so observers (e.g. waveform loading)
                     // can react the moment the decoder is ready, regardless of whether the player
                     // will immediately start playing or remain paused.
@@ -1136,6 +1279,10 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
                     // STATE_ENDED is never actually reached.
                     if (PlayerPreferences.getRepeatMode() == MediaConstants.REPEAT_OFF) {
                         MediaPlaybackManager.handleQueueEnded()
+                    }
+                    val currentId = player.currentMediaItem?.mediaId
+                    if (currentId != null) {
+                        finalizeSession(true)
                     }
                     stopPeriodicStateSaving()
                     stopSnapshotPulse()
@@ -1259,6 +1406,8 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
                         Log.d(TAG, "Skip recorded for: ${audio.title} (pos=${previousItemEndPositionMs}ms / dur=${previousItemDurationMs}ms, reason=$reason)")
                     }
                 }
+
+                finalizeSession(reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
             }
 
             // Record a play event for the newly active song, but only when the player is
@@ -1266,54 +1415,27 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             // Also check whether this was a backward navigation and count it as a replay if so.
             mediaItem?.let { item ->
                 previousItemMediaId = item.mediaId
-                // While a queue replacement is in flight, ExoPlayer fires intermediate transitions
-                // (e.g. the first item of the new list lands before seekTo moves to the real target).
-                // We must not record those as plays — instead park the ID so it can be flushed once
-                // the replacement is complete and the intended song actually starts playing.
+
                 val replacingQueue = MediaPlaybackManager.isQueueBeingReplaced
                 if (player.playWhenReady && !replacingQueue) {
-                    pendingPlayRecordMediaId = null
-                    val audioId = item.mediaId.toLongOrNull() ?: return@let
+                    val hash = getAudioHashFromCache(item.mediaId)
                     val isBackwardNavigation = !MediaPlaybackManager.lastNavigationDirection
-                    serviceScope.launch(Dispatchers.IO) {
-                        val audio = audioRepository.getAudioById(audioId) ?: return@launch
-                        songStatRepository.recordPlay(audio.hash)
-                        Log.d(TAG, "Play recorded for: ${audio.title}")
-                        // When the user goes back to a song on purpose, that counts as a replay —
-                        // it's their way of saying "that one was worth hearing again!"
-                        if (isBackwardNavigation && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
-                            songStatRepository.recordReplay(audio.hash)
-                            Log.d(TAG, "Replay recorded for: ${audio.title}")
-                        }
-                    }
-                } else {
-                    // Either the player isn't set to play yet, or the queue is still being
-                    // replaced — park the ID and wait for playback to actually begin.
-                    pendingPlayRecordMediaId = item.mediaId
-                    Log.d(TAG, "Deferring play stat for: ${item.mediaId} (playWhenReady=${player.playWhenReady}, replacingQueue=$replacingQueue)")
+                    val isReplay = isBackwardNavigation && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+                    if (hash != 0L) startSessionTracking(item.mediaId, hash, isReplay)
                 }
             } ?: run {
                 previousItemMediaId = null
-                pendingPlayRecordMediaId = null
+                finalizeSession(false)
             }
 
             MediaPlaybackManager.notifyCurrentPosition(player.currentMediaItemIndex)
 
             // After notifyCurrentPosition runs, the queue-replacement guard may have just been
             // lifted (it clears itself once ExoPlayer confirms the intended seek position).
-            // If the player is already set to play, and we still have a parked ID, this is our
-            // window to flush it — onPlayWhenReadyChanged won't fire because playWhenReady
-            // never went false during an already-playing queue swap.
-            val deferredId = pendingPlayRecordMediaId
-            if (deferredId != null && player.playWhenReady && !MediaPlaybackManager.isQueueBeingReplaced) {
-                pendingPlayRecordMediaId = null
-                val audioId = deferredId.toLongOrNull()
-                if (audioId != null) {
-                    serviceScope.launch(Dispatchers.IO) {
-                        val audio = audioRepository.getAudioById(audioId) ?: return@launch
-                        songStatRepository.recordPlay(audio.hash)
-                        Log.d(TAG, "Deferred play flushed (post-replace) for: ${audio.title}")
-                    }
+            if (player.playWhenReady && !MediaPlaybackManager.isQueueBeingReplaced) {
+                if (sessionMediaId == null && mediaItem != null) {
+                    val hash = getAudioHashFromCache(mediaItem.mediaId)
+                    if (hash != 0L) startSessionTracking(mediaItem.mediaId, hash, false)
                 }
             }
 
@@ -1350,6 +1472,25 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             val isItemRemoved = reason == Player.DISCONTINUITY_REASON_REMOVE
             val isItemSwitch = oldPosition.mediaItemIndex != newPosition.mediaItemIndex
 
+            if (reason == Player.DISCONTINUITY_REASON_SEEK || isItemRemoved || isItemSwitch) {
+                if (isItemSwitch) {
+                    val wasComplete = currentItemDurationMs > 0 && oldPosition.positionMs >= currentItemDurationMs * REPLAY_END_THRESHOLD
+                    finalizeSession(wasComplete)
+                } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    val isReplaySeek = currentItemDurationMs > 0 && oldPosition.positionMs >= currentItemDurationMs * REPLAY_END_THRESHOLD && newPosition.positionMs <= currentItemDurationMs * REPLAY_START_THRESHOLD
+                    if (isReplaySeek) {
+                        finalizeSession(true)
+                        val id = player.currentMediaItem?.mediaId
+                        val hash = getAudioHashFromCache(id)
+                        if (hash != 0L) startSessionTracking(id, hash, true)
+                    } else {
+                        flushSessionDurationAndCheckThreshold(false)
+                    }
+                } else {
+                    flushSessionDurationAndCheckThreshold(false)
+                }
+            }
+
             if (reason == Player.DISCONTINUITY_REASON_SEEK && !isItemSwitch) {
                 debouncedSavePlaybackState()
 
@@ -1378,7 +1519,9 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
                 // player is often already buffering the next track, which makes isPlaying return
                 // false even though the user is absolutely in "play" mode. Using playWhenReady
                 // instead captures what the user actually wants, not a fleeting buffer state.
-                wasPlayingBeforeTransition = MediaPlaybackManager.resolvePlayWhenReady(player.playWhenReady)
+                // Moving off a failed track is not a user skip.
+                wasPlayingBeforeTransition = player.playerError == null
+                        && MediaPlaybackManager.resolvePlayWhenReady(player.playWhenReady)
                 // Reset the cached duration so it does not bleed into the next track's skip
                 // check in the unlikely event that STATE_READY is delayed for the new item.
                 currentItemDurationMs = 0L
@@ -2238,6 +2381,15 @@ class FelicityPlayerService : MediaLibraryService(), SharedPreferences.OnSharedP
             while (isActive) {
                 delay(10000.milliseconds) // Save every 10 seconds
                 savePlaybackStateToDatabase()
+            }
+        }
+
+        serviceScope.launch {
+            while (isActive) {
+                delay(30000.milliseconds) // Flush duration every 30 seconds
+                withContext(Dispatchers.Main) {
+                    flushSessionDurationAndCheckThreshold(false)
+                }
             }
         }
 

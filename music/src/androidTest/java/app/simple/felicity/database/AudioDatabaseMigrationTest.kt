@@ -36,7 +36,7 @@ class AudioDatabaseMigrationTest {
     }
 
     @Test
-    fun migratesFromVersion11To25KeepingAudioRows() {
+    fun migratesFromVersion11To27KeepingAudioRows() {
         helper.createDatabase(databaseName, 11).apply {
             execSQL(
                     "INSERT INTO audio (hash, track, size, bitrate, duration, date_added, " +
@@ -46,7 +46,7 @@ class AudioDatabaseMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(databaseName, 25, true, *AudioDatabase.MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(databaseName, 27, true, *AudioDatabase.MIGRATIONS)
         try {
             db.query("SELECT title, title_normalized FROM audio WHERE hash = 9001").use { cursor ->
                 assertTrue("the audio row must survive the whole chain", cursor.moveToFirst())
@@ -68,7 +68,7 @@ class AudioDatabaseMigrationTest {
      * would either vanish or lose the data the upstream scan wrote.
      */
     @Test
-    fun migratesAnUpstreamVersion24DatabaseTo25WithoutLosingRows() {
+    fun migratesAnUpstreamVersion24DatabaseTo27WithoutLosingRows() {
         helper.createDatabase(databaseName, 24).apply {
             execSQL(
                     "INSERT INTO audio (hash, track, size, bitrate, duration, date_added, " +
@@ -80,7 +80,7 @@ class AudioDatabaseMigrationTest {
             close()
         }
 
-        val db = helper.runMigrationsAndValidate(databaseName, 25, true, *AudioDatabase.MIGRATIONS)
+        val db = helper.runMigrationsAndValidate(databaseName, 27, true, *AudioDatabase.MIGRATIONS)
         try {
             db.query("SELECT title_normalized FROM audio WHERE hash = 9002").use { cursor ->
                 assertTrue("the upstream row must survive the migration", cursor.moveToFirst())

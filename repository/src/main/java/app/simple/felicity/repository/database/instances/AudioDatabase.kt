@@ -87,6 +87,16 @@ import app.simple.felicity.repository.models.WaveformData
  *   since it only runs on a version mismatch. Bumping the version gives Room a step to
  *   migrate through. {@code MIGRATION_23_24} and {@code MIGRATION_24_25} are both written
  *   idempotently so they accept either variant of the schema.
+ *   25 → 26: Upstream's playback statistics rework. Created the append-only
+ *   {@code play_history} table and expanded {@code song_stats} with
+ *   {@code totalPlayDuration}, {@code completeCount}, {@code firstPlayed} and
+ *   {@code lastSkipped}. The migration accepts both version 25 variants (this fork's,
+ *   which lacks {@code playDates}/{@code totalPlayDuration}, and upstream's, which has
+ *   them) and backfills {@code play_history} from {@code playDates} when present.
+ *   26 → 27: Adds this fork's additions on top of upstream's version 26:
+ *   {@code page_playback_progress} and {@code playback_state.origin_page_key}.
+ *   Bumping past upstream's 26 avoids another same-version identity-hash collision
+ *   for users installing this build over an upstream version 26 database.
  *
  * @author Hamza417
  */
@@ -100,6 +110,7 @@ import kotlinx.coroutines.flow.asSharedFlow
             PlaybackState::class,
             PlaybackQueueEntry::class,
             AudioStat::class,
+            app.simple.felicity.repository.models.PlayHistory::class,
             Playlist::class,
             PlaylistSongCrossRef::class,
             MusicBrainzArtistInfo::class,
@@ -110,7 +121,7 @@ import kotlinx.coroutines.flow.asSharedFlow
             WaveformData::class,
             PagePlaybackProgress::class
         ],
-        version = 25,
+        version = 27,
         exportSchema = true
 )
 abstract class AudioDatabase : RoomDatabase() {
@@ -482,6 +493,137 @@ abstract class AudioDatabase : RoomDatabase() {
         }
 
         /**
+         * Upstream's playback statistics rework: expands {@code song_stats} and moves the
+         * unbounded play timestamps into the append-only {@code play_history} table.
+         *
+         * <p>Written defensively because two different version 25 schemas exist in the wild:
+         * this fork's (which has no {@code playDates} or {@code totalPlayDuration}) and
+         * upstream's (which has them, but no page progress table). Missing columns are added
+         * first, {@code playDates} is backfilled only when it exists, and the table is then
+         * rebuilt into the exact upstream version 26 shape.</p>
+         */
+        private val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `play_history` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `audioHash` INTEGER NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        `durationMs` INTEGER NOT NULL,
+                        `completed` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_history_audioHash` ON `play_history` (`audioHash`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_history_timestamp` ON `play_history` (`timestamp`)")
+
+                if (!db.hasColumn("song_stats", "totalPlayDuration")) {
+                    db.execSQL("ALTER TABLE `song_stats` ADD COLUMN `totalPlayDuration` INTEGER NOT NULL DEFAULT 0")
+                }
+                if (!db.hasColumn("song_stats", "completeCount")) {
+                    db.execSQL("ALTER TABLE `song_stats` ADD COLUMN `completeCount` INTEGER NOT NULL DEFAULT 0")
+                }
+                if (!db.hasColumn("song_stats", "firstPlayed")) {
+                    db.execSQL("ALTER TABLE `song_stats` ADD COLUMN `firstPlayed` INTEGER NOT NULL DEFAULT 0")
+                }
+                if (!db.hasColumn("song_stats", "lastSkipped")) {
+                    db.execSQL("ALTER TABLE `song_stats` ADD COLUMN `lastSkipped` INTEGER NOT NULL DEFAULT 0")
+                }
+
+                val hasPlayDates = db.hasColumn("song_stats", "playDates")
+                val select = if (hasPlayDates) {
+                    "SELECT id, audioHash, lastPlayed, playDates FROM song_stats"
+                } else {
+                    "SELECT id, audioHash, lastPlayed FROM song_stats"
+                }
+                db.query(select).use { cursor ->
+                    val idIndex = cursor.getColumnIndexOrThrow("id")
+                    val hashIndex = cursor.getColumnIndexOrThrow("audioHash")
+                    val lastPlayedIndex = cursor.getColumnIndexOrThrow("lastPlayed")
+                    val playDatesIndex = if (hasPlayDates) cursor.getColumnIndexOrThrow("playDates") else -1
+
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(idIndex)
+                        val audioHash = cursor.getLong(hashIndex)
+                        val lastPlayed = cursor.getLong(lastPlayedIndex)
+                        val playDatesStr = if (hasPlayDates) cursor.getString(playDatesIndex) ?: "" else ""
+                        val playDates = if (playDatesStr.isEmpty()) {
+                            emptyList()
+                        } else {
+                            playDatesStr.split(",").mapNotNull { it.trim().toLongOrNull() }
+                        }
+
+                        var firstPlayed = if (lastPlayed > 0) lastPlayed else 0L
+                        if (playDates.isNotEmpty()) {
+                            firstPlayed = playDates.minOrNull() ?: lastPlayed
+                            for (date in playDates) {
+                                db.execSQL(
+                                        "INSERT INTO `play_history` (audioHash, timestamp, durationMs, completed) VALUES (?, ?, 0, 0)",
+                                        arrayOf(audioHash, date)
+                                )
+                            }
+                        }
+
+                        db.execSQL("UPDATE song_stats SET firstPlayed = ? WHERE id = ?", arrayOf(firstPlayed, id))
+                    }
+                }
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `song_stats_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `audioHash` INTEGER NOT NULL,
+                        `lastPlayed` INTEGER NOT NULL,
+                        `playCount` INTEGER NOT NULL,
+                        `skipCount` INTEGER NOT NULL,
+                        `replayCount` INTEGER NOT NULL,
+                        `totalPlayDuration` INTEGER NOT NULL,
+                        `completeCount` INTEGER NOT NULL,
+                        `firstPlayed` INTEGER NOT NULL,
+                        `lastSkipped` INTEGER NOT NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    INSERT INTO `song_stats_new` (
+                        id, audioHash, lastPlayed, playCount, skipCount, replayCount, totalPlayDuration, completeCount, firstPlayed, lastSkipped
+                    )
+                    SELECT id, audioHash, lastPlayed, playCount, skipCount, replayCount, totalPlayDuration, completeCount, firstPlayed, lastSkipped
+                    FROM song_stats
+                """.trimIndent())
+
+                db.execSQL("DROP TABLE song_stats")
+                db.execSQL("ALTER TABLE song_stats_new RENAME TO song_stats")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_stats_audioHash` ON `song_stats` (`audioHash`)")
+            }
+        }
+
+        /**
+         * Re-applies this fork's page progress additions on top of upstream's version 26
+         * schema. Idempotent so it works both for fork users coming through 25 → 26 → 27
+         * (where the table already exists) and upstream version 26 users upgrading directly.
+         */
+        private val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `page_playback_progress` (
+                        `page_key` TEXT NOT NULL,
+                        `audio_hash` INTEGER NOT NULL,
+                        `position_ms` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`page_key`)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_playback_progress_updated_at` " +
+                        "ON `page_playback_progress` (`updated_at`)")
+
+                if (!db.hasColumn("playback_state", "origin_page_key")) {
+                    db.execSQL("ALTER TABLE `playback_state` ADD COLUMN `origin_page_key` TEXT NOT NULL DEFAULT ''")
+                }
+
+                db.ensureNormalizedColumns()
+            }
+        }
+
+        /**
          * The five {@code *_normalized} search columns upstream added to {@code audio} in its
          * own version 24, paired with the column each one is derived from.
          */
@@ -552,7 +694,9 @@ abstract class AudioDatabase : RoomDatabase() {
                 MIGRATION_21_22,
                 MIGRATION_22_23,
                 MIGRATION_23_24,
-                MIGRATION_24_25
+                MIGRATION_24_25,
+                MIGRATION_25_26,
+                MIGRATION_26_27
         )
 
         fun getInstance(context: Context): AudioDatabase {
