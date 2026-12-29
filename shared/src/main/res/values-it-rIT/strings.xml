@@ -168,6 +168,11 @@
     <string name="audio_pipeline">Pipeline audio</string>
     <string name="playback">Riproduzione</string>
     <string name="audio_pipeline_summary">Seleziona il motore principale utilizzato per elaborare i dati audio.</string>
+    <string name="audio_pipeline_score">Punteggio della pipeline audio</string>
+    <string name="audio_pipeline_score_summary">Scegli come vengono mostrati i punteggi di fedeltà e DSP nella finestra di dialogo Pipeline audio.</string>
+    <string name="audio_pipeline_score_style_chips">Chip in basso (predefinito)</string>
+    <string name="audio_pipeline_score_style_large">Punteggi grandi in alto</string>
+    <string name="fidelity_label">Fedeltà</string>
     <string name="are_you_sure">Sei sicuro?</string>
     <string name="yes">Sì</string>
     <string name="delete_audio_summary">%1$s verrà eliminato definitivamente dalla memoria.</string>

@@ -562,6 +562,44 @@ abstract class BasePreferenceFragment : MediaFragment() {
                 }
         )
 
+        val audioPipelineScore = Preference(
+                title = R.string.audio_pipeline_score,
+                summary = R.string.audio_pipeline_score_summary,
+                icon = R.drawable.ic_tune,
+                type = PreferenceType.POPUP,
+                valueProvider = {
+                    when (UserInterfacePreferences.getAudioPipelineScoreStyle()) {
+                        UserInterfacePreferences.AUDIO_PIPELINE_SCORE_STYLE_LARGE -> getString(R.string.audio_pipeline_score_style_large)
+                        else -> getString(R.string.audio_pipeline_score_style_chips)
+                    }
+                },
+                onPreferenceAction = { view, _ ->
+                    SharedScrollViewPopup(
+                            container = requireContainerView(),
+                            anchorView = view,
+                            menuItems = listOf(
+                                    PopupMenuItem(title = R.string.audio_pipeline_score_style_chips),
+                                    PopupMenuItem(title = R.string.audio_pipeline_score_style_large)
+                            ),
+                            onMenuItemClick = {
+                                when (it) {
+                                    R.string.audio_pipeline_score_style_large -> {
+                                        UserInterfacePreferences.setAudioPipelineScoreStyle(
+                                                UserInterfacePreferences.AUDIO_PIPELINE_SCORE_STYLE_LARGE)
+                                        (view as TextView).text = getString(R.string.audio_pipeline_score_style_large)
+                                    }
+                                    R.string.audio_pipeline_score_style_chips -> {
+                                        UserInterfacePreferences.setAudioPipelineScoreStyle(
+                                                UserInterfacePreferences.AUDIO_PIPELINE_SCORE_STYLE_CHIPS)
+                                        (view as TextView).text = getString(R.string.audio_pipeline_score_style_chips)
+                                    }
+                                }
+                            },
+                            onDismiss = {}
+                    ).show()
+                }
+        )
+
         val lyricsToggle = Preference(
                 title = R.string.lyrics,
                 summary = R.string.show_lyrics_summary,
@@ -715,6 +753,7 @@ abstract class BasePreferenceFragment : MediaFragment() {
         preferences.add(playerHeader)
         preferences.add(playerInterface)
         preferences.add(carouselAnimation)
+        preferences.add(audioPipelineScore)
         preferences.add(lyricsToggle)
         preferences.add(statusBarLyrics)
         preferences.add(stackMediaControlsToggle)

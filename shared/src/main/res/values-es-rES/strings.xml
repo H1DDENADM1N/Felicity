@@ -168,6 +168,11 @@
     <string name="audio_pipeline">Canal de audio</string>
     <string name="playback">Reproducción</string>
     <string name="audio_pipeline_summary">Seleccionar el motor principal utilizado para procesar datos de audio.</string>
+    <string name="audio_pipeline_score">Puntuación del canal de audio</string>
+    <string name="audio_pipeline_score_summary">Elige cómo se muestran las puntuaciones de fidelidad y DSP en el cuadro de diálogo Canal de audio.</string>
+    <string name="audio_pipeline_score_style_chips">Etiquetas abajo (predeterminado)</string>
+    <string name="audio_pipeline_score_style_large">Puntuaciones grandes arriba</string>
+    <string name="fidelity_label">Fidelidad</string>
     <string name="are_you_sure">¿Estás seguro?</string>
     <string name="yes">Sí</string>
     <string name="delete_audio_summary">%1$s se eliminará permanentemente del almacenamiento.</string>

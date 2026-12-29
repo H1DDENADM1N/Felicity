@@ -168,6 +168,11 @@
     <string name="audio_pipeline">Аудіодвигун</string>
     <string name="playback">Відтворення</string>
     <string name="audio_pipeline_summary">Виберіть основний двигун, що використовується для обробки аудіоданих.</string>
+    <string name="audio_pipeline_score">Оцінка аудіодвигуна</string>
+    <string name="audio_pipeline_score_summary">Виберіть, як відображаються оцінки точності та DSP у діалозі «Аудіодвигун».</string>
+    <string name="audio_pipeline_score_style_chips">Плашки внизу (типово)</string>
+    <string name="audio_pipeline_score_style_large">Великі оцінки вгорі</string>
+    <string name="fidelity_label">Точність</string>
     <string name="are_you_sure">Ви впевнені?</string>
     <string name="yes">Так</string>
     <string name="delete_audio_summary">%1$s буде безповоротно видалено зі сховища.</string>

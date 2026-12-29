@@ -177,6 +177,11 @@
     <string name="audio_pipeline">Audio Pipeline</string>
     <string name="playback">Playback</string>
     <string name="audio_pipeline_summary">Select the primary engine used to process audio data.</string>
+    <string name="audio_pipeline_score">Audio Pipeline Score</string>
+    <string name="audio_pipeline_score_summary">Choose how fidelity and DSP scores are shown in the Audio Pipeline dialog.</string>
+    <string name="audio_pipeline_score_style_chips">Chips at the bottom (default)</string>
+    <string name="audio_pipeline_score_style_large">Large scores at the top</string>
+    <string name="fidelity_label">Fidelity</string>
     <string name="are_you_sure">Are you sure?</string>
     <string name="yes">Yes</string>
     <string name="delete_audio_summary">%1$s will be permanently deleted from storage.</string>

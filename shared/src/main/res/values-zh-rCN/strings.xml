@@ -168,6 +168,11 @@
     <string name="audio_pipeline">音频管线</string>
     <string name="playback">播放</string>
     <string name="audio_pipeline_summary">选择用于处理音频数据的主要引擎。</string>
+    <string name="audio_pipeline_score">音频管线评分</string>
+    <string name="audio_pipeline_score_summary">选择音频管线对话框中保真度与 DSP 评分的显示方式。</string>
+    <string name="audio_pipeline_score_style_chips">底部评分标签（默认）</string>
+    <string name="audio_pipeline_score_style_large">顶部大字评分</string>
+    <string name="fidelity_label">保真度</string>
     <string name="are_you_sure">确定吗？</string>
     <string name="yes">是</string>
     <string name="delete_audio_summary">%1$s 将从存储中永久删除。</string>

@@ -166,6 +166,11 @@
     <string name="audio_pipeline">خط لوله صوتی</string>
     <string name="playback">پخش</string>
     <string name="audio_pipeline_summary">موتور اصلی مورد استفاده برای پردازش داده‌های صوتی را انتخاب کنید.</string>
+    <string name="audio_pipeline_score">امتیاز خط لوله صوتی</string>
+    <string name="audio_pipeline_score_summary">نحوه نمایش امتیازهای وفاداری و DSP را در کادر گفتگوی خط لوله صوتی انتخاب کنید.</string>
+    <string name="audio_pipeline_score_style_chips">برچسب‌های پایین (پیش‌فرض)</string>
+    <string name="audio_pipeline_score_style_large">امتیازهای بزرگ در بالا</string>
+    <string name="fidelity_label">وفاداری</string>
     <string name="are_you_sure">آیا مطمئن هستید؟</string>
     <string name="yes">بله</string>
     <string name="delete_audio_summary">%1$s برای همیشه از حافظه حذف خواهد شد.</string>

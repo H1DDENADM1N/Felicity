@@ -168,6 +168,11 @@
     <string name="audio_pipeline">Audio-Pipeline</string>
     <string name="playback">Wiedergabe</string>
     <string name="audio_pipeline_summary">Wähle die primäre Engine, die zur Verarbeitung von Audiodaten verwendet wird.</string>
+    <string name="audio_pipeline_score">Bewertung der Audio-Pipeline</string>
+    <string name="audio_pipeline_score_summary">Wähle, wie Fidelity- und DSP-Punktzahlen im Audio-Pipeline-Dialog angezeigt werden.</string>
+    <string name="audio_pipeline_score_style_chips">Chips unten (Standard)</string>
+    <string name="audio_pipeline_score_style_large">Große Punktzahlen oben</string>
+    <string name="fidelity_label">Fidelity</string>
     <string name="are_you_sure">Bist du sicher?</string>
     <string name="yes">Ja</string>
     <string name="delete_audio_summary">%1$s wird dauerhaft vom Speicher gelöscht.</string>

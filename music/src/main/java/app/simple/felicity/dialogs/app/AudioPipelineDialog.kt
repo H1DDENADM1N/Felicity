@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.core.graphics.toColorInt
 import androidx.core.text.bold
 import androidx.core.text.buildSpannedString
@@ -23,6 +24,7 @@ import app.simple.felicity.engine.managers.AudioPipelineManager
 import app.simple.felicity.engine.model.AudioPipelineSnapshot
 import app.simple.felicity.engine.model.PipelineScoreItem
 import app.simple.felicity.extensions.dialogs.MediaBottomDialogFragment
+import app.simple.felicity.preferences.UserInterfacePreferences
 import app.simple.felicity.shared.utils.ColorUtils
 import app.simple.felicity.shared.utils.ViewUtils.scrollToEndImmediate
 import app.simple.felicity.theme.managers.ThemeManager
@@ -55,6 +57,8 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
     private lateinit var binding: DialogAudioStateSnapshotBinding
 
     private var expandedScoreType: Int = 0 // 0 = none, 1 = fidelity, 2 = dsp
+    private var scoreStyle: Int = UserInterfacePreferences.AUDIO_PIPELINE_SCORE_STYLE_CHIPS
+    private var currentSnapshot: AudioPipelineSnapshot? = null
 
     companion object {
         private const val TAG = "AudioPipelineDialog"
@@ -79,8 +83,18 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.scoreBreakdownText.setCustomHighlightColor(
-                ColorUtils.changeAlpha(ThemeManager.theme.viewGroupTheme.highlightColor, 96))
+        scoreStyle = UserInterfacePreferences.getAudioPipelineScoreStyle()
+
+        val highlightColor = ColorUtils.changeAlpha(ThemeManager.theme.viewGroupTheme.highlightColor, 96)
+        binding.scoreBreakdownText.setCustomHighlightColor(highlightColor)
+        binding.bigScoreBreakdownText.setCustomHighlightColor(highlightColor)
+
+        binding.fidelityScore.setOnClickListener { toggleScoreExpansion(1) }
+        binding.dspScore.setOnClickListener { toggleScoreExpansion(2) }
+        binding.fidelityScoreContainer.setOnClickListener { toggleScoreExpansion(1) }
+        binding.dspScoreContainer.setOnClickListener { toggleScoreExpansion(2) }
+
+        applyScoreStyleVisibility()
 
         // Immediately show whatever the service last pushed so the dialog never
         // opens blank when a snapshot is already available.
@@ -282,36 +296,81 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
                 if (snapshot.deviceSampleRate > 0) getString(R.string.format_hz, snapshot.deviceSampleRate) else "—")
 
         // Scores
+        currentSnapshot = snapshot
         val fidelityScore = snapshot.fidelityScore
         binding.fidelityScore.text = getString(R.string.fidelity_score, fidelityScore.total)
-        binding.fidelityScore.setOnClickListener {
-            expandedScoreType = if (expandedScoreType == 1) 0 else 1
-            updateScoreBreakdown(snapshot)
-        }
         binding.fidelityScore.visibility = View.VISIBLE
+        binding.bigFidelityScore.text = fidelityScore.total.toString()
 
         val dspScore = snapshot.dspScore
         binding.dspScore.text = getString(R.string.dsp_score, dspScore.total)
-        binding.dspScore.setOnClickListener {
-            expandedScoreType = if (expandedScoreType == 2) 0 else 2
-            updateScoreBreakdown(snapshot)
-        }
         binding.dspScore.visibility = View.VISIBLE
+        binding.bigDspScore.text = dspScore.total.toString()
 
+        applyScoreStyleVisibility()
         updateScoreBreakdown(snapshot)
     }
 
+    private fun isLargeScoreStyle(): Boolean =
+            scoreStyle == UserInterfacePreferences.AUDIO_PIPELINE_SCORE_STYLE_LARGE
+
+    private fun applyScoreStyleVisibility() {
+        val large = isLargeScoreStyle()
+        binding.bigScoreHeader.visibility = if (large) View.VISIBLE else View.GONE
+        binding.scoreChipRow.visibility = if (large) View.GONE else View.VISIBLE
+    }
+
+    private fun toggleScoreExpansion(type: Int) {
+        expandedScoreType = if (expandedScoreType == type) 0 else type
+        val snapshot = currentSnapshot ?: return
+        updateScoreBreakdown(snapshot)
+        if (isLargeScoreStyle() && expandedScoreType != 0) {
+            binding.scrollView.post { binding.scrollView.scrollTo(0, 0) }
+        }
+    }
+
     private fun updateScoreBreakdown(snapshot: AudioPipelineSnapshot) {
+        if (isLargeScoreStyle()) {
+            binding.scoreBreakdownText.visibility = View.GONE
+            binding.fidelityScore.alpha = 1.0f
+            binding.dspScore.alpha = 1.0f
+
+            when (expandedScoreType) {
+                1 -> {
+                    binding.bigScoreBreakdownText.visibility = View.VISIBLE
+                    renderScoreItems(snapshot.fidelityScore.items, 1, binding.bigScoreBreakdownText)
+                    binding.fidelityScoreContainer.alpha = 1.0f
+                    binding.dspScoreContainer.alpha = 0.5f
+                }
+                2 -> {
+                    binding.bigScoreBreakdownText.visibility = View.VISIBLE
+                    renderScoreItems(snapshot.dspScore.items, 2, binding.bigScoreBreakdownText)
+                    binding.fidelityScoreContainer.alpha = 0.5f
+                    binding.dspScoreContainer.alpha = 1.0f
+                }
+                else -> {
+                    binding.bigScoreBreakdownText.visibility = View.GONE
+                    binding.fidelityScoreContainer.alpha = 1.0f
+                    binding.dspScoreContainer.alpha = 1.0f
+                }
+            }
+            return
+        }
+
+        binding.bigScoreBreakdownText.visibility = View.GONE
+        binding.fidelityScoreContainer.alpha = 1.0f
+        binding.dspScoreContainer.alpha = 1.0f
+
         when (expandedScoreType) {
             1 -> {
                 binding.scoreBreakdownText.visibility = View.VISIBLE
-                renderScoreItems(snapshot.fidelityScore.items)
+                renderScoreItems(snapshot.fidelityScore.items, 1, binding.scoreBreakdownText)
                 binding.fidelityScore.alpha = 1.0f
                 binding.dspScore.alpha = 0.5f
             }
             2 -> {
                 binding.scoreBreakdownText.visibility = View.VISIBLE
-                renderScoreItems(snapshot.dspScore.items)
+                renderScoreItems(snapshot.dspScore.items, 2, binding.scoreBreakdownText)
                 binding.fidelityScore.alpha = 0.5f
                 binding.dspScore.alpha = 1.0f
             }
@@ -325,9 +384,9 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
         binding.scrollView.scrollToEndImmediate()
     }
 
-    private fun renderScoreItems(items: List<PipelineScoreItem>) {
+    private fun renderScoreItems(items: List<PipelineScoreItem>, scoreType: Int, target: TextView) {
         // Using monospace font family for digits to align correctly
-        binding.scoreBreakdownText.typeface = Typeface.MONOSPACE
+        target.typeface = Typeface.MONOSPACE
 
         val positiveColor = "#1F7A55".toColorInt()
         val negativeColor = "#C71D36".toColorInt()
@@ -341,12 +400,12 @@ class AudioPipelineDialog : MediaBottomDialogFragment() {
 
         val maxPointsLength = formattedItems.maxOfOrNull { it.second.length } ?: 0
 
-        binding.scoreBreakdownText.text = buildSpannedString {
+        target.text = buildSpannedString {
             formattedItems.forEachIndexed { index, (points, pointsStr, labelStr) ->
                 if (index > 0) append("\n")
 
                 if (index == 0) {
-                    when (expandedScoreType) {
+                    when (scoreType) {
                         1 -> append(getString(R.string.fidelity_score_details))
                         2 -> append(getString(R.string.dsp_score_details))
                     }

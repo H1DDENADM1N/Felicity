@@ -18,6 +18,85 @@
             app:appFontStyle="bold"
             app:textColorStyle="heading" />
 
+        <LinearLayout
+            android:id="@+id/big_score_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/padding_10"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/fidelity_score_container"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/fidelity_score_details"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/fidelity_label"
+                    android:textSize="@dimen/text_size_14"
+                    android:drawablePadding="@dimen/padding_5"
+                    app:appFontStyle="medium"
+                    app:drawableEndCompat="@drawable/ic_info_outline_12dp"
+                    app:drawableTintStyle="secondary"
+                    app:textColorStyle="secondary" />
+
+                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                    android:id="@+id/big_fidelity_score"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/padding_1"
+                    android:textSize="@dimen/text_size_36"
+                    app:appFontStyle="bold"
+                    app:textColorStyle="primary" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/dsp_score_container"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/dsp_score_details"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/dsp"
+                    android:textSize="@dimen/text_size_14"
+                    android:drawablePadding="@dimen/padding_5"
+                    app:appFontStyle="medium"
+                    app:drawableEndCompat="@drawable/ic_info_outline_12dp"
+                    app:drawableTintStyle="secondary"
+                    app:textColorStyle="secondary" />
+
+                <app.simple.felicity.decorations.typeface.TypeFaceTextView
+                    android:id="@+id/big_dsp_score"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/padding_1"
+                    android:textSize="@dimen/text_size_36"
+                    app:appFontStyle="bold"
+                    app:textColorStyle="primary" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
         <androidx.core.widget.NestedScrollView
             android:id="@+id/scroll_view"
             android:layout_width="match_parent"
@@ -34,6 +113,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <app.simple.felicity.decorations.highlight.HighlightTextView
+                    android:id="@+id/big_score_breakdown_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    android:textSize="@dimen/text_size_10"
+                    android:lineSpacingMultiplier="1.15"
+                    android:padding="@dimen/padding_8"
+                    android:layout_marginBottom="@dimen/padding_5"
+                    app:appFontStyle="regular"
+                    app:textColorStyle="primary" />
 
                 <app.simple.felicity.decorations.typeface.TypeFaceTextView
                     android:id="@+id/section_track_info"
@@ -440,6 +531,7 @@
                             app:textColorStyle="secondary" />
 
                         <LinearLayout
+                            android:id="@+id/score_chip_row"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/padding_5"

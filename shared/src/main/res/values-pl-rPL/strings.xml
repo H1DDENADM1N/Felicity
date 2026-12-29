@@ -167,6 +167,11 @@
     <string name="audio_pipeline">Potok audio</string>
     <string name="playback">Odtwarzanie</string>
     <string name="audio_pipeline_summary">Wybierz główny silnik używany do przetwarzania danych audio.</string>
+    <string name="audio_pipeline_score">Wynik potoku audio</string>
+    <string name="audio_pipeline_score_summary">Wybierz, jak wyświetlane są wyniki wierności i DSP w oknie dialogowym Potok audio.</string>
+    <string name="audio_pipeline_score_style_chips">Etykiety na dole (domyślne)</string>
+    <string name="audio_pipeline_score_style_large">Duże wyniki u góry</string>
+    <string name="fidelity_label">Wierność</string>
     <string name="are_you_sure">Na pewno?</string>
     <string name="yes">Tak</string>
     <string name="delete_audio_summary">%1$s zostanie trwale usunięty z pamięci masowej.</string>

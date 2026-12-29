@@ -168,6 +168,11 @@
     <string name="audio_pipeline">Ses Hattı</string>
     <string name="playback">Oynatma</string>
     <string name="audio_pipeline_summary">Ses verilerini işlemek için kullanılan birincil motoru seçin.</string>
+    <string name="audio_pipeline_score">Ses Hattı Puanı</string>
+    <string name="audio_pipeline_score_summary">Ses Hattı iletişim kutusunda sadakat ve DSP puanlarının nasıl gösterileceğini seçin.</string>
+    <string name="audio_pipeline_score_style_chips">Altta puan etiketleri (varsayılan)</string>
+    <string name="audio_pipeline_score_style_large">Üstte büyük puanlar</string>
+    <string name="fidelity_label">Sadakat</string>
     <string name="are_you_sure">Emin misiniz?</string>
     <string name="yes">Evet</string>
     <string name="delete_audio_summary">%1$s depolama alanından kalıcı olarak silinecek.</string>

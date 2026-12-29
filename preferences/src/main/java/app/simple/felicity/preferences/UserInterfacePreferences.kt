@@ -71,6 +71,16 @@ object UserInterfacePreferences {
     const val PATH_SORT_NAME_DISPLAY_NAME = 0
     const val PATH_SORT_NAME_DISPLAY_PATH = 1
 
+    /**
+     * How the Audio Pipeline dialog presents its Fidelity and DSP scores:
+     * [AUDIO_PIPELINE_SCORE_STYLE_CHIPS] keeps the upstream chip row at the bottom of
+     * the scrollable content, while [AUDIO_PIPELINE_SCORE_STYLE_LARGE] pins large score
+     * numbers at the top of the dialog so they are readable without scrolling.
+     */
+    const val AUDIO_PIPELINE_SCORE_STYLE = "audio_pipeline_score_style"
+    const val AUDIO_PIPELINE_SCORE_STYLE_CHIPS = 0
+    const val AUDIO_PIPELINE_SCORE_STYLE_LARGE = 1
+
     const val MAX_LANDSCAPE_MINIPLAYER_WIDTH = 1.0f
     const val MIN_LANDSCAPE_MINIPLAYER_WIDTH = 0f
     const val DEFAULT_LANDSCAPE_MINIPLAYER_WIDTH = 0.8f
@@ -121,6 +131,28 @@ object UserInterfacePreferences {
     fun getPathSortNameDisplay(): Int {
         return getSharedPreferences()
             .getInt(PATH_SORT_NAME_DISPLAY, PATH_SORT_NAME_DISPLAY_NAME)
+    }
+
+    /**
+     * Returns the presentation style for the Audio Pipeline dialog scores. Defaults to
+     * [AUDIO_PIPELINE_SCORE_STYLE_CHIPS] (upstream style: score chips at the bottom).
+     */
+    fun getAudioPipelineScoreStyle(): Int {
+        return getSharedPreferences()
+            .getInt(AUDIO_PIPELINE_SCORE_STYLE, AUDIO_PIPELINE_SCORE_STYLE_CHIPS)
+    }
+
+    /**
+     * Persists the presentation style for the Audio Pipeline dialog scores.
+     *
+     * @param value one of [AUDIO_PIPELINE_SCORE_STYLE_CHIPS] or
+     * [AUDIO_PIPELINE_SCORE_STYLE_LARGE]
+     */
+    fun setAudioPipelineScoreStyle(value: Int) {
+        getSharedPreferences()
+            .edit {
+                putInt(AUDIO_PIPELINE_SCORE_STYLE, value)
+            }
     }
 
     fun getHomeInterface(): Int {

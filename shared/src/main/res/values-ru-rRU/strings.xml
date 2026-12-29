@@ -166,6 +166,11 @@
     <string name="audio_pipeline">Аудиодвижок</string>
     <string name="playback">Воспроизведение</string>
     <string name="audio_pipeline_summary">Выберите основной движок, используемый для обработки аудиоданных.</string>
+    <string name="audio_pipeline_score">Оценка аудиодвижка</string>
+    <string name="audio_pipeline_score_summary">Выберите способ отображения оценок точности и DSP в диалоге аудиодвижка.</string>
+    <string name="audio_pipeline_score_style_chips">Плашки внизу (по умолчанию)</string>
+    <string name="audio_pipeline_score_style_large">Крупные оценки сверху</string>
+    <string name="fidelity_label">Точность</string>
     <string name="are_you_sure">Вы уверены?</string>
     <string name="yes">Да</string>
     <string name="delete_audio_summary">%1$s будет безвозвратно удалён из хранилища.</string>
